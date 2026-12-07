@@ -8,6 +8,8 @@ export const APP_NAME = 'creativetodo';
 export const APP_SHORT_NAME = 'creativetodo';
 export const APP_ID = 'com.nicholas.creativetodo';
 export const THEME_COLOR = '#1f3a34';
+/** 공개 웹 주소 (개인정보처리방침·계정 삭제 페이지). Android 앱은 이 주소의 페이지를 브라우저로 연다. */
+export const WEB_URL = 'https://creativetodo.vercel.app';
 /** 백업 JSON 형식 식별자와 버전. 형식 식별자는 앱 이름이 바뀌어도 그대로 둔다 (예전 파일을 복원할 수 있게). */
 export const BACKUP_FORMAT = 'creativetodo-backup';
 export const BACKUP_FORMAT_VERSION = 1;

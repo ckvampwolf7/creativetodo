@@ -2395,3 +2395,14 @@ button.sched-card:hover {
   margin: 48px auto;
   padding: 0 20px;
 }
+
+.settings-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.settings-links a {
+  color: var(--ink);
+  font-weight: 600;
+}

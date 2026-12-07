@@ -6,6 +6,15 @@ def appPkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
 def appVersion = appPkg.version.toString()
 def appVersionCode = appVersion.tokenize('.-')[0..2].collect { it as int }.with { it[0] * 10000 + it[1] * 100 + it[2] }
 
+// 출시 서명 (명세 9장 ‘Play 빌드’): 업로드 키는 저장소 밖에 두고 비밀번호를 커밋하지 않는다.
+// android/keystore.properties (git 제외) 또는 환경 변수 CT_UPLOAD_STORE_FILE / CT_UPLOAD_STORE_PASSWORD / CT_UPLOAD_KEY_ALIAS / CT_UPLOAD_KEY_PASSWORD
+def uploadProps = new Properties()
+def uploadPropsFile = rootProject.file('keystore.properties')
+if (uploadPropsFile.exists()) uploadPropsFile.withInputStream { uploadProps.load(it) }
+def uploadValue = { String key, String env -> System.getenv(env) ?: uploadProps.getProperty(key) }
+def uploadStoreFile = uploadValue('storeFile', 'CT_UPLOAD_STORE_FILE')
+def hasUploadKey = uploadStoreFile != null && file(uploadStoreFile).exists()
+
 android {
     namespace = "com.nicholas.creativetodo"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -22,8 +31,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hasUploadKey) {
+            release {
+                storeFile file(uploadStoreFile)
+                storePassword uploadValue('storePassword', 'CT_UPLOAD_STORE_PASSWORD')
+                keyAlias uploadValue('keyAlias', 'CT_UPLOAD_KEY_ALIAS')
+                keyPassword uploadValue('keyPassword', 'CT_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (hasUploadKey) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -57,4 +77,11 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// 업로드 키 없이 출시 번들을 만들지 않는다 (서명 안 된 AAB 는 Play 에 올릴 수 없다)
+gradle.taskGraph.whenReady { graph ->
+    if (!hasUploadKey && graph.allTasks.any { it.name in ['bundleRelease', 'assembleRelease'] }) {
+        throw new GradleException('업로드 키가 없습니다. docs/release/CHECKLIST.md 의 ‘업로드 키 만들기’를 따라 android/keystore.properties 를 만드세요.')
+    }
 }

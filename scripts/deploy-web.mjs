@@ -1,0 +1,22 @@
+// 웹 앱을 Vercel 에 프로덕션으로 올린다 (명세 8장 6단계 ‘웹 공개’).
+// 빌드 결과(dist/)만 올린다: 저장소의 다른 파일(시험 계정 파일, android/ 등)은 보내지 않는다.
+// 처음 실행하면 Vercel CLI 가 로그인과 프로젝트 이름(creativetodo)을 묻는다.
+// 사용: npm run deploy:web
+import { spawnSync } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+
+const dist = new URL('../dist/', import.meta.url);
+if (!existsSync(new URL('index.html', dist))) {
+  console.error('dist/ 가 없습니다. npm run build 를 먼저 실행하세요.');
+  process.exit(1);
+}
+
+// 해시가 붙은 파일만 오래 캐시한다. HTML·sw.js·manifest 는 Vercel 기본값(매번 확인)을 그대로 쓴다.
+const config = {
+  cleanUrls: false,
+  headers: [{ source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] }],
+};
+writeFileSync(new URL('vercel.json', dist), JSON.stringify(config, null, 2));
+
+const r = spawnSync('npx', ['--yes', 'vercel@latest', 'deploy', 'dist', '--prod'], { stdio: 'inherit', shell: process.platform === 'win32' });
+process.exit(r.status ?? 1);

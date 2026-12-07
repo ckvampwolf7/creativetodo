@@ -16,3 +16,6 @@ keystore.properties
 
 # 동기화 실서버 시험용 계정 (커밋하지 않는다)
 supabase/tests/test-accounts.local.json
+
+# 스토어 그래픽 결과물 (npm run store-assets 로 다시 만든다)
+store/

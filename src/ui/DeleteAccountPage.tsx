@@ -37,6 +37,13 @@ export function DeleteAccountPage() {
     <main className="delete-page">
       <h1 className="view-title">{t('delpage.title')}</h1>
       <p className="settings-text">{t('delpage.intro', { app: APP_NAME })}</p>
+      {/* Play 계정 삭제 요건: 삭제 방법, 지워지는 데이터와 남는 데이터, 보관 기간 */}
+      <h2 className="group-title">{t('delpage.stepsTitle')}</h2>
+      <p className="settings-text">{t('delpage.steps')}</p>
+      <h2 className="group-title">{t('delpage.deletedTitle')}</h2>
+      <p className="settings-text">{t('delpage.deleted')}</p>
+      <h2 className="group-title">{t('delpage.keptTitle')}</h2>
+      <p className="settings-text">{t('delpage.kept')}</p>
       {done ? (
         <p className="settings-text" role="status">
           {t('delpage.done')}

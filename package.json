@@ -13,7 +13,9 @@
     "android:install": "node scripts/android.mjs installDebug",
     "android:release": "node scripts/android.mjs bundleRelease",
     "icons": "node scripts/make-icons.mjs",
-    "app-name": "node scripts/sync-app-name.mjs"
+    "app-name": "node scripts/sync-app-name.mjs",
+    "store-assets": "node scripts/store-assets.mjs",
+    "deploy:web": "npm run build && node scripts/deploy-web.mjs"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",

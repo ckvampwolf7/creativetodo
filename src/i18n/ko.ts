@@ -434,6 +434,15 @@ export const ko = {
   'delpage.confirm': '{email} 계정과 서버 데이터를 지울까요? 되돌릴 수 없습니다.',
   'delpage.done': '계정과 서버 데이터를 삭제했습니다. 각 기기는 다음 동기화 때 로그아웃되고 데이터는 남습니다.',
   'delpage.back': '앱으로 돌아가기',
+  'delpage.stepsTitle': '삭제 방법',
+  'delpage.steps': '앱의 설정 > 동기화 > 계정 삭제에서 지울 수 있습니다. 앱을 쓸 수 없으면 아래에서 동기화 계정으로 로그인한 뒤 ‘계정 삭제’를 누르세요.',
+  'delpage.deletedTitle': '지워지는 데이터',
+  'delpage.deleted': '이메일 주소와 비밀번호를 포함한 계정, 서버에 동기화된 할 일·프로젝트·일정·메모와 변경 기록 전부. 삭제 즉시 지워지며 복구할 수 없습니다.',
+  'delpage.keptTitle': '남는 데이터',
+  'delpage.kept': '각 기기(브라우저·휴대전화)에 저장된 데이터는 지우지 않으며, 그 기기에서 직접 지울 수 있습니다. 서버 접속 기록은 최대 7일 뒤 자동으로 지워집니다.',
+  'settings.about': '정보',
+  'settings.privacy': '개인정보처리방침',
+  'settings.deletePage': '계정 삭제 웹 페이지',
 } as const;
 
 export type MessageKey = keyof typeof ko;

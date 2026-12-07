@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { APP_NAME } from '../config/app';
+import { APP_NAME, WEB_URL } from '../config/app';
 import { backupFileName, exportBackup, parseBackup, type ParseResult } from '../domain/backup';
 import { t } from '../i18n';
 import { useApp } from '../state/AppState';
@@ -105,6 +105,19 @@ export function SettingsView({ go, narrow }: ViewProps) {
             )}
           </p>
         )}
+      </div>
+
+      <div className="settings-block">
+        <h2 className="group-title">{t('settings.about')}</h2>
+        {/* 웹은 같은 사이트의 페이지, Android 는 공개 웹 주소를 시스템 브라우저로 연다 */}
+        <p className="settings-text settings-links">
+          <a href={native ? `${WEB_URL}/privacy.html` : './privacy.html'} target="_blank" rel="noopener">
+            {t('settings.privacy')}
+          </a>
+          <a href={native ? `${WEB_URL}/delete-account.html` : './delete-account.html'} target="_blank" rel="noopener">
+            {t('settings.deletePage')}
+          </a>
+        </p>
         <p className="settings-text settings-text--quiet">{t('settings.version', { v: __APP_VERSION__ })}</p>
       </div>
 

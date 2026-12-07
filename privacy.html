@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index" />
+    <title>%APP_NAME% 개인정보처리방침</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <style>
+      :root { color-scheme: light; }
+      body {
+        margin: 0;
+        font-family: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+        line-height: 1.7;
+        color: #18211e;
+        background: #eef1ea;
+        word-break: keep-all;
+        overflow-wrap: break-word;
+      }
+      main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; background: #fff; min-height: 100vh; box-sizing: border-box; }
+      h1 { font-size: 1.75rem; line-height: 1.3; color: #16302a; margin: 0 0 0.25rem; }
+      h2 { font-size: 1.125rem; color: #16302a; margin: 2rem 0 0.5rem; }
+      p, li { font-size: 1rem; }
+      .meta { color: #5d6964; margin: 0 0 1.5rem; }
+      table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+      th, td { border: 1px solid #d5ddd6; padding: 0.5rem 0.625rem; text-align: left; vertical-align: top; }
+      th { background: #e2ebe5; }
+      .slot { background: #fbf0d6; color: #7a5300; padding: 0 0.25rem; border-radius: 4px; }
+      a { color: #1f3a34; }
+      .table-wrap { overflow-x: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>%APP_NAME% 개인정보처리방침</h1>
+      <p class="meta">시행일: 2026년 12월 7일</p>
+
+      <p>
+        <span class="slot">[운영자 이름]</span>(이하 ‘운영자’)은 할 일·일정 앱 %APP_NAME%(웹과 Android, 이하 ‘앱’)를 운영하며,
+        이용자의 개인정보를 「개인정보 보호법」에 따라 아래와 같이 처리합니다.
+      </p>
+
+      <h2>1. 기본 원칙: 동기화를 켜지 않으면 아무것도 보내지 않습니다</h2>
+      <p>
+        할 일, 프로젝트, 일정, 메모 등 앱에 입력한 내용은 기본적으로 이용자의 기기(웹 브라우저 저장소 또는 Android 앱 저장소)에만 저장됩니다.
+        회원 가입이나 로그인 없이 모든 기능을 쓸 수 있으며, 이 경우 운영자는 이용자의 데이터를 받거나 볼 수 없습니다.
+        앱에는 광고와 이용 분석 도구가 없습니다.
+      </p>
+
+      <h2>2. 처리하는 개인정보와 목적</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>언제</th><th>항목</th><th>목적</th><th>보유 기간</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>설정에서 ‘동기화’를 켜고 계정을 만들 때</td>
+              <td>이메일 주소, 비밀번호(복원할 수 없는 형태로 암호화해 저장), 가입·로그인 시각</td>
+              <td>본인 확인, 인증 코드 발송, 여러 기기 간 데이터 동기화</td>
+              <td>계정을 삭제할 때까지</td>
+            </tr>
+            <tr>
+              <td>동기화를 켠 동안</td>
+              <td>앱에 입력한 할 일·프로젝트·영역·일정·메모·체크리스트·담당자 이름과 그 변경 기록, 기기 식별용 임의 값</td>
+              <td>같은 계정의 다른 기기에 같은 데이터를 보여 주기 위해</td>
+              <td>계정을 삭제할 때까지 (삭제 즉시 파기)</td>
+            </tr>
+            <tr>
+              <td>웹 앱·이 페이지에 접속할 때</td>
+              <td>IP 주소, 브라우저 정보, 접속 시각(호스팅 서비스의 접속 기록)</td>
+              <td>서비스 제공과 보안</td>
+              <td>호스팅 제공자의 정책에 따른 기간</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>서버 접속 기록은 서버 제공자(Supabase)가 최대 7일 동안 보관한 뒤 지웁니다.</p>
+
+      <h2>3. 처리 위탁과 저장 위치</h2>
+      <p>운영자는 서비스 제공을 위해 아래 업체에 처리를 맡깁니다. 운영자는 이용자의 개인정보를 제3자에게 판매하거나 제공하지 않습니다.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>업체</th><th>맡기는 일</th><th>저장 위치</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Supabase, Inc.</td><td>동기화 계정과 데이터 저장, 인증 코드 발송</td><td>대한민국 서울 리전 (Amazon Web Services)</td></tr>
+            <tr><td>Vercel Inc.</td><td>웹 앱과 이 페이지 제공 (할 일 데이터는 받지 않음)</td><td>전 세계 전송망</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>4. 기기에 저장되는 정보</h2>
+      <ul>
+        <li>알림은 기기 안에서 예약되며 외부로 전송되지 않습니다. Android 알림 권한은 처음으로 시각이 있는 일정을 만들 때 묻고, 거절해도 다른 기능은 그대로 쓸 수 있습니다.</li>
+        <li>Android는 기기 자동 백업(Google 계정 백업)에 앱 데이터를 포함할 수 있습니다. 동기화 로그인 정보는 백업에서 제외합니다.</li>
+        <li>‘내보내기’로 만든 백업 파일은 이용자가 고른 곳에 저장되며 운영자에게 전송되지 않습니다.</li>
+      </ul>
+
+      <h2>5. 이용자의 권리와 계정 삭제</h2>
+      <ul>
+        <li>이용자는 언제든지 앱의 설정 &gt; 동기화에서 계정을 삭제할 수 있습니다. 앱을 쓸 수 없으면 <a href="./delete-account.html">계정 삭제 페이지</a>에서 로그인해 삭제할 수 있습니다.</li>
+        <li>계정을 삭제하면 서버의 계정과 동기화 데이터가 즉시 모두 지워지며 복구할 수 없습니다. 각 기기에 저장된 데이터는 이용자가 지울 때까지 남습니다.</li>
+        <li>열람·정정·처리 정지 요청은 아래 연락처로 할 수 있으며, 지체 없이 처리합니다.</li>
+      </ul>
+
+      <h2>6. 아동의 개인정보</h2>
+      <p>앱은 만 14세 미만 아동을 대상으로 하지 않으며, 동기화 계정을 만들 때 만 14세 미만임을 알게 되면 해당 계정을 삭제합니다.</p>
+
+      <h2>7. 안전성 확보 조치</h2>
+      <ul>
+        <li>서버와의 모든 통신은 암호화(HTTPS)됩니다.</li>
+        <li>서버의 데이터는 계정마다 분리되어, 다른 계정은 읽거나 쓸 수 없도록 접근이 제한됩니다.</li>
+        <li>앱에는 관리자 권한 키를 넣지 않습니다.</li>
+      </ul>
+
+      <h2>8. 개인정보 보호책임자와 연락처</h2>
+      <p>
+        개인정보 보호책임자: <span class="slot">[운영자 이름]</span><br />
+        이메일: <span class="slot">[연락처 이메일]</span>
+      </p>
+      <p>
+        개인정보 침해에 관한 상담은 개인정보침해신고센터(국번 없이 118, privacy.kisa.or.kr),
+        개인정보분쟁조정위원회(1833-6972, www.kopico.go.kr)에도 할 수 있습니다.
+      </p>
+
+      <h2>9. 변경</h2>
+      <p>이 방침이 바뀌면 시행 7일 전에 이 페이지에 알립니다.</p>
+
+      <p><a href="./">앱 열기</a></p>
+    </main>
+  </body>
+</html>
