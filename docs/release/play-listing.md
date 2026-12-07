@@ -13,8 +13,8 @@
 | 무료/유료 | 무료 (광고 없음, 인앱 결제 없음) |
 | 카테고리 | 생산성 |
 | 연락처 이메일 | [연락처 이메일] — 개인정보처리방침과 같은 주소 |
-| 개인정보처리방침 URL | https://creativetodo.vercel.app/privacy.html |
-| 계정 삭제 URL | https://creativetodo.vercel.app/delete-account.html |
+| 개인정보처리방침 URL | https://creativetodo-xi.vercel.app/privacy.html |
+| 계정 삭제 URL | https://creativetodo-xi.vercel.app/delete-account.html |
 
 ## 간단한 설명 (80자 이내)
 

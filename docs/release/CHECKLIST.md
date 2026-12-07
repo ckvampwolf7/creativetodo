@@ -28,9 +28,9 @@
 ## 2. 직접 해야 하는 것 (순서대로)
 
 ### 2.0 웹 공개 (Vercel)
-- [ ] `npm run deploy:web` 실행. 처음에는 Vercel 로그인과 프로젝트 설정을 묻는다: 새 프로젝트, 이름 `creativetodo`. 다음부터 다시 물으면 기존 프로젝트 `creativetodo` 에 연결한다 (빌드할 때 `dist/` 가 비워져 연결 정보가 지워진다).
-- [ ] 끝에 나오는 프로덕션 주소가 `https://creativetodo.vercel.app` 가 아니면 `src/config/app.ts` 의 `WEB_URL` 과 `play-listing.md` 의 두 주소를 고치고 다시 배포한다 (앱의 설정 > 정보 링크가 이 주소를 쓴다).
-- [ ] 주소에서 확인: `/` 앱이 열린다, `/privacy.html`, `/delete-account.html` → 계정 삭제 화면.
+- [x] 2026-12-07 첫 배포: Vercel 팀 superspreader, 프로젝트 `creativetodo`, 주소 https://creativetodo-xi.vercel.app (`creativetodo.vercel.app` 은 다른 사람이 쓰고 있다). `/`, `/privacy.html`, `/delete-account.html` 확인.
+- 다시 배포할 때: `npm run deploy:web` (묻지 않고 같은 프로젝트에 올린다). 이 컴퓨터에 Vercel 로그인이 없으면 먼저 `npx vercel login`.
+- 주소를 바꾸면(자체 도메인 등) `src/config/app.ts` 의 `WEB_URL` 과 `play-listing.md` 의 두 주소를 고치고, 웹을 다시 배포하고 앱도 다시 빌드한다 (앱의 설정 > 정보 링크가 이 주소를 쓴다).
 
 ### 2.1 이름과 방침
 - [ ] ‘creativetodo’ 상표와 Play 의 같은 이름 앱 확인 (명세 10장). 바꾸면 `src/config/app.ts` 만 고친다.
