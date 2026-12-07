@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { isISODate } from '../domain/dates';
 import type { ISODate } from '../domain/types';
 
-export type ListView = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook' | 'trash' | 'settings' | 'nav';
+export type ListView = 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' | 'logbook' | 'trash' | 'settings' | 'search' | 'nav';
 export type Route = ({ view: ListView } | { view: 'project'; id: string } | { view: 'area'; id: string } | { view: 'day'; date: ISODate }) & { task?: string };
 
-const LIST_VIEWS: ListView[] = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook', 'trash', 'settings', 'nav'];
+const LIST_VIEWS: ListView[] = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook', 'trash', 'settings', 'search', 'nav'];
 
 export function parseHash(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#\/?/, '').split('?');

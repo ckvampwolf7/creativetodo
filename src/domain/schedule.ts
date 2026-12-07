@@ -41,6 +41,23 @@ export function occurrenceOn(ev: CalEvent, date: ISODate, tz: string): Occurrenc
   };
 }
 
+/**
+ * from 이후(포함) 첫 회차. 반복이 끝났거나 1년 안에 회차가 없으면 마지막으로 알 수 있는 날짜(처음 날짜)를 돌려준다.
+ * 검색 결과에서 약속을 열 때 쓴다.
+ */
+export function nextOccurrence(ev: CalEvent, from: ISODate, tz: string): Occurrence {
+  const first = toZoned(ev.start, tz).date;
+  if (ev.repeat) {
+    let d = from > first ? from : first;
+    for (let i = 0; i < 371; i++, d = addDays(d, 1)) {
+      if (ev.repeat.until && d > ev.repeat.until) break;
+      const o = occurrenceOn(ev, d, tz);
+      if (o) return o;
+    }
+  }
+  return { eventId: ev.id, date: first, title: ev.title, start: ev.start, end: ev.end, recurring: !!ev.repeat, changed: false };
+}
+
 function ymd(d: ISODate): [number, number, number] {
   const [y, m, day] = d.split('-').map(Number);
   return [y, m - 1, day];

@@ -4,7 +4,7 @@ import { addTask, setInProgress } from '../domain/rules';
 import type { ISODate } from '../domain/types';
 import { t } from '../i18n';
 import { useApp } from '../state/AppState';
-import { useRoute, type Route } from '../state/route';
+import { parseHash, useRoute, type Route } from '../state/route';
 import { listenQuickAdd, type QuickAddIntent } from '../platform/quickAdd';
 import { listenNoticeActions, onPrefsChange, syncNotices, type NoticeAction } from '../platform/notifier';
 import { EventDialog, type EventDialogTarget } from './EventDialog';
@@ -16,7 +16,9 @@ import { Sidebar } from './Sidebar';
 import { TaskDetail } from './TaskDetail';
 import { Toasts } from './Toasts';
 import { IconPlus } from './icons';
-import { AnytimeView, AreaView, DayView, InboxView, LogbookView, ProjectView, SomedayView, TodayView, TrashView, UpcomingView, type ScheduleActions, type ViewProps } from './Views';
+import { AnytimeView, AreaView, DayView, InboxView, LogbookView, SomedayView, TodayView, TrashView, UpcomingView, type ScheduleActions, type ViewProps } from './Views';
+import { ProjectView } from './ProjectView';
+import { SearchView } from './SearchView';
 
 function useMedia(q: string): boolean {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
@@ -84,14 +86,19 @@ export function App() {
     [go],
   );
 
-  // 웹 단축키 N: 글자를 입력하는 중에는 동작하지 않는다.
+  // 웹 단축키 N(새 할 일)·/(검색): 글자를 입력하는 중에는 동작하지 않는다.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'KeyN' || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.repeat) return;
+      if (e.code !== 'KeyN' && e.key !== '/') return;
       if (isTyping(document.activeElement) || quickAddRef.current) return;
       if (document.querySelector('dialog[open]')) return;
       e.preventDefault();
-      setQuickAdd(true);
+      if (e.key === '/') {
+        pushedTask.current = false;
+        if (window.location.hash.startsWith('#/search')) document.getElementById('search-input')?.focus();
+        else window.location.hash = '#/search';
+      } else setQuickAdd(true);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -185,6 +192,8 @@ export function App() {
 
   const selected = route.task ? db.tasks[route.task] : undefined;
   useEffect(() => {
+    // 이미 다른 화면으로 이동 중이면(예: 프로젝트로 전환 직후) 그 이동을 덮어쓰지 않는다
+    if (parseHash(window.location.hash).task !== route.task) return;
     if (route.task && (!selected || selected.deletedAt)) closeTask();
   }, [route.task, selected, closeTask]);
 
@@ -211,6 +220,9 @@ export function App() {
       break;
     case 'settings':
       view = <SettingsView {...props} />;
+      break;
+    case 'search':
+      view = <SearchView {...props} />;
       break;
     case 'project':
       view = <ProjectView {...props} route={route} />;
@@ -241,7 +253,7 @@ export function App() {
       )}
       {selected && !selected.deletedAt && (
         <div className="detail-wrap">
-          <TaskDetail key={selected.id} task={selected} route={route} onClose={closeTask} />
+          <TaskDetail key={selected.id} task={selected} route={route} onClose={closeTask} go={navigate} />
         </div>
       )}
       {!(narrow && selected) && (

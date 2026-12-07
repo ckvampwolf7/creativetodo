@@ -14,9 +14,11 @@ interface Props {
   /** 목록 맥락에 따라 덧붙일 표시 (예정의 ‘실행’/‘마감’) */
   extra?: string;
   showProject?: boolean;
+  /** 프로젝트에 담당자 기능이 켜져 있으면 이름표 표시 */
+  showAssignee?: boolean;
 }
 
-export function TaskRow({ task, selected, onOpen, carriedDays = 0, extra, showProject = true }: Props) {
+export function TaskRow({ task, selected, onOpen, carriedDays = 0, extra, showProject = true, showAssignee = false }: Props) {
   const { db, run, today } = useApp();
   const done = !!task.completedAt;
   const dl = effectiveDeadline(db, task);
@@ -37,6 +39,8 @@ export function TaskRow({ task, selected, onOpen, carriedDays = 0, extra, showPr
     else if (dl === today) meta.push({ text: t('task.dueToday'), tone: 'due' });
     else meta.push({ text: t('task.due', { date: relDate(dl, today) }) });
   }
+  if (showAssignee && task.assignee) meta.push({ text: t('task.assignee', { name: task.assignee }) });
+  if (task.checklist.length > 0 && !done) meta.push({ text: t('checklist.count', { done: task.checklist.filter((c) => c.done).length, total: task.checklist.length }) });
   if (showProject && project) meta.push({ text: project.name });
   else if (showProject && area) meta.push({ text: area.name });
 
@@ -72,12 +76,12 @@ export function TaskRow({ task, selected, onOpen, carriedDays = 0, extra, showPr
   );
 }
 
-export function TaskList({ tasks, selectedId, onOpen, showProject, label }: { tasks: Task[]; selectedId?: string; onOpen: (id: string) => void; showProject?: boolean; label?: string }) {
+export function TaskList({ tasks, selectedId, onOpen, showProject, showAssignee, label }: { tasks: Task[]; selectedId?: string; onOpen: (id: string) => void; showProject?: boolean; showAssignee?: boolean; label?: string }) {
   if (tasks.length === 0) return null;
   return (
     <ul className="tasks" aria-label={label}>
       {tasks.map((task) => (
-        <TaskRow key={task.id} task={task} selected={task.id === selectedId} onOpen={onOpen} showProject={showProject} />
+        <TaskRow key={task.id} task={task} selected={task.id === selectedId} onOpen={onOpen} showProject={showProject} showAssignee={showAssignee} />
       ))}
     </ul>
   );

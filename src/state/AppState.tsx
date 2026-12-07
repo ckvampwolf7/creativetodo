@@ -15,7 +15,7 @@ export interface Toast {
   id: string;
   message: string;
   /** 실행 취소할 수 있으면 원래 트랜잭션 정보 */
-  undo?: { before: Db; tx: Tx };
+  undo?: { before: Db; tx: Tx; after?: () => void };
 }
 
 export interface AppApi {
@@ -23,7 +23,7 @@ export interface AppApi {
   today: string;
   store: Store;
   /** 규칙 함수로 트랜잭션을 만들고 바로 화면에 반영한 뒤 저장한다 */
-  run: (make: (db: Db, now: Millis) => Tx | null | undefined, opts?: { toast?: string; undoable?: boolean }) => Tx | null;
+  run: (make: (db: Db, now: Millis) => Tx | null | undefined, opts?: { toast?: string; undoable?: boolean; onUndo?: () => void }) => Tx | null;
   undo: (toastId: string) => void;
   toast: (message: string) => void;
   dismissToast: (id: string) => void;
@@ -103,7 +103,7 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
       void flush();
       // 처음으로 시각이 있는 일정을 만들 때 알림 권한을 묻는다 (거절해도 저장은 그대로)
       if (savesTimedItem(tx)) void askPermissionOnce().then(() => syncNotices(dbRef.current, todayRef.current));
-      if (opts?.toast) pushToast({ message: opts.toast, undo: opts.undoable === false ? undefined : { before, tx } });
+      if (opts?.toast) pushToast({ message: opts.toast, undo: opts.undoable === false ? undefined : { before, tx, after: opts.onUndo } });
       return tx;
     },
     [flush, pushToast, setBoth],
@@ -114,7 +114,7 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
       const t = toasts.find((x) => x.id === toastId);
       setToasts((list) => list.filter((x) => x.id !== toastId));
       if (!t?.undo) return;
-      const { before, tx } = t.undo;
+      const { before, tx, after } = t.undo;
       // 이 기기나 다른 탭·기기에서 관련 항목을 다시 수정했으면 실행 취소하지 않는다 (명세 5.5)
       const cur = dbRef.current;
       const touched =
@@ -125,6 +125,7 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
         return;
       }
       run((d, at) => invertTx(before, d, tx, at), { toast: undefined });
+      after?.();
     },
     [toasts, run, pushToast],
   );

@@ -24,7 +24,7 @@ export function AddInput({ draftKey, placeholder = t('add.placeholder'), buttonL
   const [value, setValue] = useState(() => loadDraft(draftKey));
   const ref = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
-  const lastSubmit = useRef(0);
+  const lastSubmit = useRef({ at: 0, text: '' });
 
   useEffect(() => {
     if (autoFocus) ref.current?.focus();
@@ -39,10 +39,11 @@ export function AddInput({ draftKey, placeholder = t('add.placeholder'), buttonL
     e?.preventDefault();
     if (composing.current) return;
     const now = Date.now();
-    if (now - lastSubmit.current < 350) return; // 저장 버튼 중복 탭
     const v = ref.current?.value ?? value;
     if (!v.trim()) return;
-    lastSubmit.current = now;
+    // 저장 버튼 중복 탭: 같은 내용을 짧은 시간에 다시 보내면 무시한다 (다른 내용을 빠르게 이어 적는 것은 허용)
+    if (now - lastSubmit.current.at < 350 && v === lastSubmit.current.text) return;
+    lastSubmit.current = { at: now, text: v };
     if (onSubmit(v)) update('');
     ref.current?.focus();
   };

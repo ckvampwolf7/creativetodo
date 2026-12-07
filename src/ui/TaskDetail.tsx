@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
-import { completeTask, deleteTask, moveInList, reopenTask, sendToAnytime, sendToSomeday, updateTask, type TaskPatch } from '../domain/rules';
+import { useEffect } from 'react';
+import { completeTask, convertToProject, deleteTask, moveInList, reopenTask, sendToAnytime, sendToSomeday, setAssignee, updateTask, type TaskPatch } from '../domain/rules';
 import type { Task } from '../domain/types';
-import { activeProjects, sectionsOf } from '../domain/views';
+import { activeProjects, assigneesOf, sectionsOf } from '../domain/views';
 import { t } from '../i18n';
 import { useApp } from '../state/AppState';
 import type { Route } from '../state/route';
+import { Checklist } from './Checklist';
+import { useAutosave } from './useAutosave';
 import { IconClose, IconDown, IconUp } from './icons';
 import { TaskTime } from './TaskTime';
 import { siblingIds } from './visible';
@@ -13,51 +15,23 @@ interface Props {
   task: Task;
   route: Route;
   onClose: () => void;
+  go: (r: Route) => void;
 }
 
-/** 텍스트는 입력을 멈추면 자동 저장하고, 패널을 닫거나 다른 칸으로 옮겨도 저장한다 */
-function useAutosave(initial: string, save: (v: string) => void, delay = 500) {
-  const [value, setValue] = useState(initial);
-  const timer = useRef<number | undefined>(undefined);
-  const latest = useRef(initial);
-  const saveRef = useRef(save);
-  saveRef.current = save;
-  const flush = () => {
-    window.clearTimeout(timer.current);
-    timer.current = undefined;
-    saveRef.current(latest.current);
-  };
-  useEffect(() => () => {
-    if (timer.current !== undefined) flush();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return {
-    value,
-    set: (v: string) => {
-      setValue(v);
-      latest.current = v;
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(flush, delay);
-    },
-    flush,
-    reset: (v: string) => {
-      setValue(v);
-      latest.current = v;
-    },
-  };
-}
-
-export function TaskDetail({ task, route, onClose }: Props) {
+export function TaskDetail({ task, route, onClose, go }: Props) {
   const { db, run, today } = useApp();
   const patch = (p: TaskPatch, toast?: string) => run((d, now) => updateTask(d, task.id, p, now), toast ? { toast } : undefined);
 
   const title = useAutosave(task.title, (v) => v.trim() && v !== task.title && patch({ title: v }));
   const notes = useAutosave(task.notes, (v) => v !== task.notes && patch({ notes: v }));
+  const assignee = useAutosave(task.assignee ?? '', (v) => v.trim() !== (task.assignee ?? '') && run((d, now) => setAssignee(d, task.id, v, now)));
 
   // 다른 탭·기기에서 바뀐 값 반영 (입력 중이 아닐 때)
   useEffect(() => {
     if (document.activeElement?.id !== 'detail-title') title.reset(task.title);
     if (document.activeElement?.id !== 'detail-notes') notes.reset(task.notes);
-  }, [task.title, task.notes]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (document.activeElement?.id !== 'detail-assignee') assignee.reset(task.assignee ?? '');
+  }, [task.title, task.notes, task.assignee]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const project = task.projectId ? db.projects[task.projectId] : undefined;
   const sections = project ? sectionsOf(db, project.id) : [];
@@ -75,6 +49,26 @@ export function TaskDetail({ task, route, onClose }: Props) {
   };
 
   const move = (dir: -1 | 1) => run((d, now) => moveInList(d, siblings, task.id, dir, now));
+  const showAssignee = !!project?.features.includes('assignees');
+  const knownAssignees = project && showAssignee ? assigneesOf(db, project.id) : [];
+
+  // 프로젝트로 전환: 입력 중인 제목·메모를 먼저 저장하고 한 트랜잭션으로 바꾼 뒤 새 프로젝트로 간다.
+  // 실행 취소하면 원래 화면과 작업으로 돌아온다.
+  const convert = () => {
+    title.flush();
+    notes.flush();
+    const back = route;
+    let projectId: string | undefined;
+    const tx = run(
+      (d, now) => {
+        const r = convertToProject(d, task.id, now);
+        projectId = r?.project.id;
+        return r?.tx;
+      },
+      { toast: t('toast.converted'), onUndo: () => go(back) },
+    );
+    if (tx && projectId) go({ view: 'project', id: projectId });
+  };
 
   return (
     <aside className="detail" aria-label={task.title}>
@@ -90,7 +84,7 @@ export function TaskDetail({ task, route, onClose }: Props) {
             </button>
           </>
         )}
-        <button type="button" className="icon-btn" aria-label={t('detail.close')} onClick={() => { title.flush(); notes.flush(); onClose(); }}>
+        <button type="button" className="icon-btn" aria-label={t('detail.close')} onClick={() => { title.flush(); notes.flush(); assignee.flush(); onClose(); }}>
           <IconClose />
         </button>
       </div>
@@ -118,6 +112,8 @@ export function TaskDetail({ task, route, onClose }: Props) {
         <span className="field__label">{t('detail.notes')}</span>
         <textarea id="detail-notes" className="detail__notes" rows={5} value={notes.value} onChange={(e) => notes.set(e.target.value)} onBlur={notes.flush} />
       </label>
+
+      <Checklist task={task} />
 
       <div className="field-grid">
         <label className="field">
@@ -182,6 +178,31 @@ export function TaskDetail({ task, route, onClose }: Props) {
         )}
       </div>
 
+      {showAssignee && (
+        <label className="field">
+          <span className="field__label">{t('detail.assignee')}</span>
+          <input
+            id="detail-assignee"
+            value={assignee.value}
+            maxLength={60}
+            list={`assignees-${task.id}`}
+            placeholder={t('detail.assigneeHint')}
+            autoComplete="off"
+            enterKeyHint="done"
+            onChange={(e) => assignee.set(e.target.value)}
+            onBlur={assignee.flush}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) (e.target as HTMLInputElement).blur();
+            }}
+          />
+          <datalist id={`assignees-${task.id}`}>
+            {knownAssignees.map((n) => (
+              <option key={n} value={n} />
+            ))}
+          </datalist>
+        </label>
+      )}
+
       <TaskTime task={task} />
 
       <div className="detail__actions">
@@ -202,6 +223,11 @@ export function TaskDetail({ task, route, onClose }: Props) {
         {task.status !== 'someday' && !done && (
           <button type="button" className="btn" onClick={() => run((d, now) => sendToSomeday(d, task.id, now), { toast: t('toast.moved') })}>
             {t('detail.toSomeday')}
+          </button>
+        )}
+        {!done && (
+          <button type="button" className="btn" onClick={convert} title={t('detail.convertHint')}>
+            {t('detail.convert')}
           </button>
         )}
         <button

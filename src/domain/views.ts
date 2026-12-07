@@ -1,7 +1,7 @@
 /** 목록 조회 (명세 2장). 모든 목록은 같은 레코드를 조회하며 ID 기준으로 한 번씩만 보여 준다. */
 import { addDays, diffDays, minDate } from './dates';
 import { activeBlock, blockDate, occurrencesOn, type Occurrence } from './schedule';
-import type { Db, ISODate, Project, Section, Task } from './types';
+import type { CalEvent, Db, ISODate, Project, Section, Task } from './types';
 
 export function byOrder(a: Task, b: Task): number {
   return a.order - b.order || a.createdAt - b.createdAt;
@@ -229,4 +229,59 @@ export interface Counts {
 
 export function sidebarCounts(db: Db, today: ISODate): Counts {
   return { inbox: inboxTasks(db).length, today: todayEntries(db, today).length };
+}
+
+// ───────── 담당자 ─────────
+
+/** 프로젝트 작업에 붙은 담당자 이름 (가나다순) */
+export function assigneesOf(db: Db, projectId: string): string[] {
+  const names = new Set<string>();
+  for (const t of Object.values(db.tasks)) if (t.projectId === projectId && isLive(t) && t.assignee) names.add(t.assignee);
+  return [...names].sort((a, b) => a.localeCompare(b, 'ko'));
+}
+
+// ───────── 검색 ─────────
+
+export type SearchHit =
+  | { kind: 'task'; task: Task; inTitle: boolean }
+  | { kind: 'project'; project: Project; inTitle: boolean }
+  | { kind: 'event'; event: CalEvent; inTitle: boolean };
+
+export function normalizeQuery(q: string): string[] {
+  return q.normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+function matches(terms: string[], title: string, body: string): { hit: boolean; inTitle: boolean } {
+  const tl = title.normalize('NFC').toLowerCase();
+  const all = `${tl}\n${body.normalize('NFC').toLowerCase()}`;
+  const hit = terms.every((t) => all.includes(t));
+  return { hit, inTitle: hit && terms.every((t) => tl.includes(t)) };
+}
+
+/**
+ * 검색 (명세 2장): 작업·프로젝트·약속의 제목과 메모(프로젝트는 문서)에서 모든 단어를 포함한 항목.
+ * 휴지통 항목은 제외한다. 제목에 맞은 것, 미완료, 최근 변경 순.
+ */
+export function search(db: Db, query: string, limit = 100): SearchHit[] {
+  const terms = normalizeQuery(query);
+  if (terms.length === 0) return [];
+  const hits: { hit: SearchHit; done: boolean; at: number }[] = [];
+  for (const t of Object.values(db.tasks)) {
+    if (t.deletedAt) continue;
+    const m = matches(terms, t.title, t.notes);
+    if (m.hit) hits.push({ hit: { kind: 'task', task: t, inTitle: m.inTitle }, done: !!t.completedAt, at: t.updatedAt });
+  }
+  for (const p of Object.values(db.projects)) {
+    if (p.deletedAt) continue;
+    const m = matches(terms, p.name, p.doc);
+    if (m.hit) hits.push({ hit: { kind: 'project', project: p, inTitle: m.inTitle }, done: !!p.completedAt, at: p.updatedAt });
+  }
+  for (const e of Object.values(db.events)) {
+    const m = matches(terms, e.title, e.notes);
+    if (m.hit) hits.push({ hit: { kind: 'event', event: e, inTitle: m.inTitle }, done: false, at: e.updatedAt });
+  }
+  return hits
+    .sort((a, b) => Number(b.hit.inTitle) - Number(a.hit.inTitle) || Number(a.done) - Number(b.done) || b.at - a.at)
+    .slice(0, limit)
+    .map((h) => h.hit);
 }

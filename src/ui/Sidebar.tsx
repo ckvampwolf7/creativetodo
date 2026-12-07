@@ -5,9 +5,10 @@ import { t } from '../i18n';
 import { useApp } from '../state/AppState';
 import { sameView, type ListView, type Route } from '../state/route';
 import { AddInput } from './AddInput';
-import { IconAnytime, IconArea, IconInbox, IconLogbook, IconProject, IconSettings, IconSomeday, IconToday, IconTrash, IconUpcoming } from './icons';
+import { IconAnytime, IconArea, IconInbox, IconLogbook, IconProject, IconSearch, IconSettings, IconSomeday, IconToday, IconTrash, IconUpcoming } from './icons';
 
 const MAIN: { view: Exclude<ListView, 'nav'>; icon: ReactNode }[] = [
+  { view: 'search', icon: <IconSearch /> },
   { view: 'inbox', icon: <IconInbox /> },
   { view: 'today', icon: <IconToday /> },
   { view: 'upcoming', icon: <IconUpcoming /> },

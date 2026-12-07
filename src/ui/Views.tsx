@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { addSection, addTask, completeProject, deleteArea, deleteProject, deleteSection, renameArea, renameSection, reopenProject, restoreProject, restoreTask, updateProject, openTasksOfProject, type AddTarget } from '../domain/rules';
-import type { Project } from '../domain/types';
+import { addTask, deleteArea, renameArea, reopenProject, restoreProject, restoreTask, type AddTarget } from '../domain/rules';
 import * as V from '../domain/views';
 import { t, type MessageKey } from '../i18n';
 import { useApp } from '../state/AppState';
 import type { Route } from '../state/route';
 import { AddInput } from './AddInput';
+import { InlineName } from './InlineName';
 import { ChoiceDialog } from './Dialog';
 import { durationText, fullDate, relDate, shortDateTime } from './format';
 import { addDays } from '../domain/dates';
@@ -31,7 +31,7 @@ export interface ViewProps {
   sched: ScheduleActions;
 }
 
-function Header({ title, sub, narrow, go, children, big }: { title: ReactNode; sub?: ReactNode; narrow: boolean; go: (r: Route) => void; children?: ReactNode; big?: boolean }) {
+export function Header({ title, sub, narrow, go, children, big }: { title: ReactNode; sub?: ReactNode; narrow: boolean; go: (r: Route) => void; children?: ReactNode; big?: boolean }) {
   return (
     <header className={`view-head ${big ? 'view-head--big' : ''}`}>
       {narrow && (
@@ -48,11 +48,11 @@ function Header({ title, sub, narrow, go, children, big }: { title: ReactNode; s
   );
 }
 
-function Empty({ k }: { k: MessageKey }) {
+export function Empty({ k }: { k: MessageKey }) {
   return <p className="empty">{t(k)}</p>;
 }
 
-function useAdd(target: AddTarget, toastKey: MessageKey = 'toast.added') {
+export function useAdd(target: AddTarget, toastKey: MessageKey = 'toast.added') {
   const { run } = useApp();
   return (title: string) => !!run((d, now) => addTask(d, title, target, now)?.tx, { toast: t(toastKey) });
 }
@@ -284,206 +284,6 @@ export function TrashView({ go, narrow }: ViewProps) {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** 제목을 그 자리에서 고치는 입력 */
-function InlineName({ value, label, onSave, className }: { value: string; label: string; onSave: (v: string) => void; className?: string }) {
-  const [v, setV] = useState(value);
-  const [prev, setPrev] = useState(value);
-  if (prev !== value) {
-    setPrev(value);
-    setV(value);
-  }
-  const commit = () => {
-    if (v.trim() && v !== value) onSave(v);
-    else setV(value);
-  };
-  return (
-    <input
-      className={`inline-name ${className ?? ''}`}
-      aria-label={label}
-      value={v}
-      maxLength={200}
-      enterKeyHint="done"
-      onChange={(e) => setV(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) (e.target as HTMLInputElement).blur();
-        if (e.key === 'Escape') {
-          setV(value);
-          (e.target as HTMLInputElement).blur();
-        }
-      }}
-    />
-  );
-}
-
-export function ProjectView({ route, openTask, go, narrow }: ViewProps & { route: Route & { view: 'project' } }) {
-  const { db, run } = useApp();
-  const pv = V.projectView(db, route.id);
-  const [completeAsk, setCompleteAsk] = useState(false);
-  const [deleteAsk, setDeleteAsk] = useState(false);
-  const [showDone, setShowDone] = useState(false);
-  const [addingSection, setAddingSection] = useState(false);
-  const add = useAdd({ kind: 'project', projectId: route.id });
-  if (!pv || pv.project.deletedAt) {
-    return (
-      <section className="view">
-        <Header title={t('nav.anytime')} narrow={narrow} go={go} />
-        <Empty k="empty.anytime" />
-      </section>
-    );
-  }
-  const p: Project = pv.project;
-  const areas = Object.values(db.areas).sort((a, b) => a.order - b.order);
-  const total = Object.values(db.tasks).filter((x) => x.projectId === p.id && !x.deletedAt).length;
-  const progress = total ? pv.completed.length / total : 0;
-  const open = openTasksOfProject(db, p.id).length;
-
-  const complete = () => {
-    if (open === 0) run((d, now) => completeProject(d, p.id, now), { toast: t('toast.projectCompleted') });
-    else setCompleteAsk(true);
-  };
-
-  return (
-    <section className="view view--project">
-      <header className="view-head">
-        {narrow && (
-          <button type="button" className="icon-btn view-head__menu" aria-label={t('nav.menu')} onClick={() => go({ view: 'nav' })}>
-            <IconMenu />
-          </button>
-        )}
-        <span className="view-head__icon" aria-hidden="true">
-          <IconProject progress={progress} width={28} height={28} />
-        </span>
-        <div className="view-head__text">
-          <h1 className="view-title">
-            <InlineName value={p.name} label={t('project.name')} onSave={(name) => run((d, now) => updateProject(d, p.id, { name }, now))} className="view-title__input" />
-          </h1>
-        </div>
-      </header>
-
-      <div className="project-meta">
-        <label className="field field--inline">
-          <span className="field__label">{t('project.area')}</span>
-          <select value={p.areaId ?? ''} onChange={(e) => run((d, now) => updateProject(d, p.id, { areaId: e.target.value || null }, now))}>
-            <option value="">{t('detail.none')}</option>
-            {areas.map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field field--inline">
-          <span className="field__label">{t('project.deadline')}</span>
-          <input type="date" value={p.deadline ?? ''} onChange={(e) => run((d, now) => updateProject(d, p.id, { deadline: e.target.value || null }, now))} />
-        </label>
-        <span className="project-meta__actions">
-          {p.completedAt ? (
-            <button type="button" className="btn btn--small" onClick={() => run((d, now) => reopenProject(d, p.id, now))}>
-              {t('project.reopen')}
-            </button>
-          ) : (
-            <button type="button" className="btn btn--small" onClick={complete}>
-              {t('project.complete')}
-            </button>
-          )}
-          <button type="button" className="btn btn--small btn--danger" onClick={() => setDeleteAsk(true)}>
-            {t('project.delete')}
-          </button>
-        </span>
-      </div>
-
-      {!p.completedAt && <AddInput draftKey={`project:${p.id}`} label={t('add.here')} buttonLabel={t('add.here')} onSubmit={add} />}
-      {total === 0 && <Empty k="empty.project" />}
-      <TaskList tasks={pv.unsectioned} selectedId={route.task} onOpen={openTask} showProject={false} />
-
-      {pv.sections.map(({ section, tasks }) => (
-        <SectionBlock key={section.id} projectId={p.id} sectionId={section.id} name={section.name}>
-          <TaskList tasks={tasks} selectedId={route.task} onOpen={openTask} showProject={false} label={section.name} />
-        </SectionBlock>
-      ))}
-
-      {!p.completedAt &&
-        (addingSection ? (
-          <AddInput
-            draftKey={`section:${p.id}`}
-            label={t('project.sectionName')}
-            placeholder={t('project.sectionName')}
-            buttonLabel={t('project.addSection')}
-            autoFocus
-            onCancel={() => setAddingSection(false)}
-            onSubmit={(name) => {
-              const ok = !!run((d, now) => addSection(d, p.id, name, now)?.tx);
-              if (ok) setAddingSection(false);
-              return ok;
-            }}
-          />
-        ) : (
-          <button type="button" className="btn btn--ghost" onClick={() => setAddingSection(true)}>
-            + {t('project.addSection')}
-          </button>
-        ))}
-
-      {pv.completed.length > 0 && (
-        <div className="done-group">
-          <button type="button" className="btn btn--ghost" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-            {t('project.completed', { n: pv.completed.length })}
-          </button>
-          {showDone && <TaskList tasks={pv.completed} selectedId={route.task} onOpen={openTask} showProject={false} />}
-        </div>
-      )}
-
-      <ChoiceDialog
-        open={completeAsk}
-        title={t('project.complete')}
-        message={t('project.completeAsk', { n: open })}
-        onClose={() => setCompleteAsk(false)}
-        cancelLabel={t('confirm.cancel')}
-        choices={[
-          { label: t('project.completeAll'), primary: true, onSelect: () => run((d, now) => completeProject(d, p.id, now, 'completeAll'), { toast: t('toast.projectCompleted') }) },
-          { label: t('project.detach'), hint: t('project.detachHint'), onSelect: () => run((d, now) => completeProject(d, p.id, now, 'detach'), { toast: t('toast.projectCompleted') }) },
-        ]}
-      />
-      <ChoiceDialog
-        open={deleteAsk}
-        title={t('project.delete')}
-        message={t('confirm.deleteProject', { n: total })}
-        onClose={() => setDeleteAsk(false)}
-        cancelLabel={t('confirm.cancel')}
-        choices={[
-          {
-            label: t('project.delete'),
-            danger: true,
-            onSelect: () => {
-              run((d, now) => deleteProject(d, p.id, now), { toast: t('toast.deleted') });
-              go({ view: p.areaId ? 'area' : 'anytime', ...(p.areaId ? { id: p.areaId } : {}) } as Route);
-            },
-          },
-        ]}
-      />
-    </section>
-  );
-}
-
-function SectionBlock({ projectId, sectionId, name, children }: { projectId: string; sectionId: string; name: string; children: ReactNode }) {
-  const { run } = useApp();
-  const add = useAdd({ kind: 'project', projectId, sectionId });
-  const [adding, setAdding] = useState(false);
-  return (
-    <div className="section">
-      <div className="section__head">
-        <InlineName value={name} label={t('project.sectionName')} className="section__name" onSave={(v) => run((d, now) => renameSection(d, sectionId, v, now))} />
-        <button type="button" className="btn btn--small btn--ghost" onClick={() => setAdding(!adding)} aria-expanded={adding}>
-          + {t('add.here')}
-        </button>
-        <button type="button" className="btn btn--small btn--ghost" onClick={() => run((d, now) => deleteSection(d, sectionId, now), { toast: t('toast.sectionDeleted') })}>
-          {t('project.deleteSection')}
-        </button>
-      </div>
-      {adding && <AddInput draftKey={`sec:${sectionId}`} label={t('add.here')} buttonLabel={t('add.here')} onSubmit={add} autoFocus onCancel={() => setAdding(false)} />}
-      {children}
-    </div>
   );
 }
 

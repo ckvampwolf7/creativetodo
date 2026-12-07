@@ -5,7 +5,7 @@
 import { TxBuilder } from './db';
 import { newId } from './ids';
 import { activeBlock, blockDate } from './schedule';
-import type { Area, CalEvent, Db, EventRepeat, ISODate, Millis, Project, ProjectFeature, Section, Settings, Task, Tx } from './types';
+import type { Area, CalEvent, ChecklistItem, Db, EventRepeat, ISODate, Millis, Project, ProjectFeature, Section, Settings, Task, Tx } from './types';
 import { MINUTE, floorMinute, fromZoned, toZoned } from './zoned';
 
 export type AddTarget =
@@ -408,6 +408,165 @@ export function deleteSection(db: Db, id: string, now: Millis): Tx | null {
   const b = new TxBuilder(db, now);
   for (const t of Object.values(db.tasks)) if (t.sectionId === id) b.update('tasks', t.id, { sectionId: null });
   b.remove('sections', id);
+  return b.build();
+}
+
+// ───────── 체크리스트 ─────────
+
+function withChecklist(db: Db, taskId: string, now: Millis, fn: (list: ChecklistItem[]) => ChecklistItem[] | null): Tx | null {
+  const task = db.tasks[taskId];
+  if (!task || task.deletedAt) return null;
+  const next = fn(task.checklist.map((c) => ({ ...c })));
+  if (!next) return null;
+  const b = new TxBuilder(db, now);
+  b.update('tasks', taskId, { checklist: next });
+  return b.build();
+}
+
+export function addChecklistItem(db: Db, taskId: string, rawTitle: string, now: Millis): { tx: Tx; item: ChecklistItem } | null {
+  const title = cleanTitle(rawTitle);
+  if (!title) return null;
+  const item: ChecklistItem = { id: newId(), title, done: false };
+  const tx = withChecklist(db, taskId, now, (list) => [...list, item]);
+  return tx ? { tx, item } : null;
+}
+
+export function toggleChecklistItem(db: Db, taskId: string, itemId: string, now: Millis): Tx | null {
+  return withChecklist(db, taskId, now, (list) => {
+    const it = list.find((c) => c.id === itemId);
+    if (!it) return null;
+    it.done = !it.done;
+    return list;
+  });
+}
+
+export function renameChecklistItem(db: Db, taskId: string, itemId: string, rawTitle: string, now: Millis): Tx | null {
+  const title = cleanTitle(rawTitle);
+  if (!title) return null;
+  return withChecklist(db, taskId, now, (list) => {
+    const it = list.find((c) => c.id === itemId);
+    if (!it || it.title === title) return null;
+    it.title = title;
+    return list;
+  });
+}
+
+export function removeChecklistItem(db: Db, taskId: string, itemId: string, now: Millis): Tx | null {
+  return withChecklist(db, taskId, now, (list) => {
+    const next = list.filter((c) => c.id !== itemId);
+    return next.length === list.length ? null : next;
+  });
+}
+
+/** 드래그 없이 체크리스트 순서 바꾸기 */
+export function moveChecklistItem(db: Db, taskId: string, itemId: string, dir: -1 | 1, now: Millis): Tx | null {
+  return withChecklist(db, taskId, now, (list) => {
+    const i = list.findIndex((c) => c.id === itemId);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return null;
+    [list[i], list[j]] = [list[j], list[i]];
+    return list;
+  });
+}
+
+// ───────── 담당자 ─────────
+
+/** 담당자 이름표. 이름만 저장하며 일정 계산에 쓰지 않는다. 빈 이름이면 해제. */
+export function setAssignee(db: Db, taskId: string, rawName: string | null, now: Millis): Tx | null {
+  const task = db.tasks[taskId];
+  if (!task) return null;
+  const name = rawName ? cleanTitle(rawName) : '';
+  const b = new TxBuilder(db, now);
+  b.update('tasks', taskId, { assignee: name || null });
+  return b.build();
+}
+
+// ───────── 프로젝트로 전환 ─────────
+
+/**
+ * 작업을 프로젝트로 전환한다 (명세 3장 ‘프로젝트로 전환’). 한 트랜잭션.
+ * - 제목 → 프로젝트 이름, 메모 → 문서, 마감일 → 프로젝트 마감일, 영역은 작업의 영역(프로젝트 안이었다면 그 프로젝트의 영역)
+ * - 체크리스트 항목은 순서와 완료 여부를 유지한 채 프로젝트의 작업이 된다
+ * - 실행일이나 시간 블록이 있으면 원래 작업이 같은 ID 로 첫 작업으로 남는다 (메모·마감·체크리스트는 프로젝트로 옮겼으므로 비운다)
+ * - 없으면 원래 작업을 지우고 프로젝트가 대신한다
+ * - 메모가 있으면 문서 기능을 켠다 (옮긴 내용이 보이도록)
+ */
+export function convertToProject(db: Db, taskId: string, now: Millis): { tx: Tx; project: Project } | null {
+  const task = db.tasks[taskId];
+  if (!task || task.deletedAt || task.completedAt) return null;
+  const parent = task.projectId ? db.projects[task.projectId] : undefined;
+  const areaId = parent ? parent.areaId : task.areaId;
+  const b = new TxBuilder(db, now);
+  const project = b.create('projects', {
+    id: newId(),
+    createdAt: now,
+    updatedAt: now,
+    rev: 1,
+    name: task.title,
+    areaId: areaId && db.areas[areaId] ? areaId : null,
+    doc: task.notes,
+    deadline: task.deadline,
+    features: task.notes.trim() ? ['doc'] : [],
+    order: nextOrder(Object.values(db.projects)),
+    completedAt: null,
+    deletedAt: null,
+  });
+  let order = nextOrder(Object.values(db.tasks));
+  const keep = !!task.doDate || !!db.timeBlocks[taskId];
+  if (keep) {
+    b.update('tasks', taskId, {
+      projectId: project.id,
+      sectionId: null,
+      areaId: null,
+      status: 'active',
+      notes: '',
+      deadline: null,
+      checklist: [],
+      order: order++,
+    });
+  } else {
+    b.remove('tasks', taskId);
+  }
+  for (const item of task.checklist) {
+    b.create(
+      'tasks',
+      newTask(now, {
+        title: item.title,
+        status: 'active',
+        projectId: project.id,
+        order: order++,
+        completedAt: item.done ? now : null,
+      }),
+    );
+  }
+  return { tx: b.build(), project };
+}
+
+// ───────── 보드 ─────────
+
+/**
+ * 보드에서 카드 옮기기. 섹션과 순서만 바꾼다 (날짜·메모·블록은 그대로).
+ * sectionId 가 null 이면 ‘섹션 없음’ 열. beforeId 앞에 넣고, 없으면 열 끝에 넣는다.
+ */
+export function moveOnBoard(db: Db, taskId: string, sectionId: string | null, beforeId: string | null, now: Millis): Tx | null {
+  const task = db.tasks[taskId];
+  if (!task || !task.projectId || task.deletedAt) return null;
+  const projectId = task.projectId;
+  if (sectionId && db.sections[sectionId]?.projectId !== projectId) return null;
+  const sectionIds = new Set(Object.values(db.sections).filter((s) => s.projectId === projectId).map((s) => s.id));
+  const colOf = (t: Task) => (t.sectionId && sectionIds.has(t.sectionId) ? t.sectionId : null);
+  const column = Object.values(db.tasks)
+    .filter((t) => t.projectId === projectId && !t.deletedAt && !t.completedAt && t.id !== taskId && colOf(t) === sectionId)
+    .sort((a, c) => a.order - c.order || a.createdAt - c.createdAt);
+  const at = beforeId ? column.findIndex((t) => t.id === beforeId) : -1;
+  const ids = column.map((t) => t.id);
+  ids.splice(at < 0 ? ids.length : at, 0, taskId);
+  // 열에 있던 order 값과 옮기는 카드의 order 값을 정렬해 새 순서에 다시 배분한다.
+  const orders = [...column.map((t) => t.order), task.order].sort((a, c) => a - c);
+  for (let k = 1; k < orders.length; k++) if (orders[k] <= orders[k - 1]) orders[k] = orders[k - 1] + 1;
+  const b = new TxBuilder(db, now);
+  b.update('tasks', taskId, { sectionId });
+  ids.forEach((id, k) => b.update('tasks', id, { order: orders[k] }));
   return b.build();
 }
 

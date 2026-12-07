@@ -81,3 +81,6 @@ export const IconShuffle = (p: P) => (
 export const IconBell = (p: P) => (
   <svg {...base(p)}><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z" /><path d="M10 20.2a2.2 2.2 0 0 0 4 0" /></svg>
 );
+export const IconSearch = (p: P) => (
+  <svg {...base(p)}><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.5 15.5 4.7 4.7" /></svg>
+);
