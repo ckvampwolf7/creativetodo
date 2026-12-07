@@ -13,6 +13,7 @@ if (!env.JAVA_HOME) {
   if (found) env.JAVA_HOME = found;
 }
 const run = (cmd, cwd = process.cwd()) => execSync(cmd, { stdio: 'inherit', cwd, env: { ...env, PATH: `${cwd}${delimiter}${env.PATH ?? env.Path ?? ''}` } });
+run('node scripts/sync-app-name.mjs');
 run('npm run build');
 run('npx cap sync android');
 run(`${process.platform === 'win32' ? 'gradlew.bat' : './gradlew'} ${task}`, join(process.cwd(), 'android'));

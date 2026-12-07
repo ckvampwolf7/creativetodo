@@ -16,20 +16,10 @@ import { Sidebar } from './Sidebar';
 import { TaskDetail } from './TaskDetail';
 import { Toasts } from './Toasts';
 import { IconPlus } from './icons';
+import { useLayoutMode } from './layout';
 import { AnytimeView, AreaView, DayView, InboxView, LogbookView, SomedayView, TodayView, TrashView, UpcomingView, type ScheduleActions, type ViewProps } from './Views';
 import { ProjectView } from './ProjectView';
 import { SearchView } from './SearchView';
-
-function useMedia(q: string): boolean {
-  const [m, setM] = useState(() => window.matchMedia(q).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(q);
-    const on = () => setM(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [q]);
-  return m;
-}
 
 function isTyping(el: Element | null): boolean {
   if (!el) return false;
@@ -38,9 +28,10 @@ function isTyping(el: Element | null): boolean {
 }
 
 export function App() {
-  const { db, run, today, toast } = useApp();
+  const { db, run, today, toast, toasts, undo } = useApp();
   const [route, go] = useRoute();
-  const narrow = useMedia('(max-width: 759px)');
+  const layout = useLayoutMode();
+  const narrow = layout === 'narrow';
   const [quickAdd, setQuickAdd] = useState(false);
   const [eventTarget, setEventTarget] = useState<EventDialogTarget | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState<ISODate | null>(null);
@@ -55,8 +46,12 @@ export function App() {
     if (!narrow && route.view === 'nav') go({ view: 'today' }, { replace: true });
   }, [narrow, route.view, go]);
 
+  // 상세를 닫으면 열었던 행으로 초점을 돌려준다 (키보드 사용자)
+  const returnFocus = useRef<HTMLElement | null>(null);
   const openTask = useCallback(
     (id: string) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && el !== document.body && !el.closest('.detail')) returnFocus.current = el;
       pushedTask.current = !route.task;
       go({ ...route, task: id }, { replace: !!route.task });
     },
@@ -64,6 +59,12 @@ export function App() {
   );
 
   const closeTask = useCallback(() => {
+    const back = returnFocus.current;
+    returnFocus.current = null;
+    window.setTimeout(() => {
+      if (back?.isConnected) back.focus({ preventScroll: false });
+      else if (document.activeElement === document.body || !document.activeElement?.isConnected) document.getElementById('main')?.focus();
+    }, 0);
     if (pushedTask.current) {
       pushedTask.current = false;
       window.history.back();
@@ -103,6 +104,20 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // Ctrl+Z(⌘Z): 마지막 알림의 ‘실행 취소’. 키보드만 쓰는 사용자가 알림 버튼까지 가지 않아도 된다. 입력 중에는 입력란의 되돌리기를 쓴다.
+  const lastUndo = toasts.filter((x) => x.undo).at(-1)?.id;
+  useEffect(() => {
+    if (!lastUndo) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== 'KeyZ' || e.isComposing) return;
+      if (isTyping(document.activeElement) || document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      undo(lastUndo);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lastUndo, undo]);
 
   // Android 앱 아이콘 바로가기·공유 메뉴, 웹 PWA 바로가기
   useEffect(() => {
@@ -244,10 +259,15 @@ export function App() {
   const showMain = !narrow || route.view !== 'nav';
 
   return (
-    <div className={`app ${selected && !selected.deletedAt ? 'app--detail' : ''} ${narrow ? 'app--narrow' : ''}`}>
+    <div className={`app ${selected && !selected.deletedAt ? 'app--detail' : ''} app--${layout}`}>
+      {showNav && showMain && (
+        <button type="button" className="skip-link" onClick={() => document.getElementById('main')?.focus()}>
+          {t('a11y.skipToMain')}
+        </button>
+      )}
       {showNav && <Sidebar route={route} go={navigate} />}
       {showMain && (
-        <main className="main" id="main">
+        <main className="main" id="main" tabIndex={-1}>
           {view}
         </main>
       )}

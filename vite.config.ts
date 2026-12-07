@@ -10,8 +10,13 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
+    // 앱 이름·색은 src/config/app.ts 한 곳에서 정한다 (명세 8장)
+    {
+      name: 'app-config-html',
+      transformIndexHtml: (html: string) => html.replaceAll('%APP_NAME%', APP_NAME).replaceAll('%APP_THEME_COLOR%', THEME_COLOR),
+    },
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['icon.svg'],
       manifest: {
@@ -32,8 +37,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
+        // 새 서비스 워커는 사용자가 ‘새로고침’을 누를 때(또는 앱을 모두 닫았다 열 때) 넘겨받는다
         clientsClaim: true,
-        skipWaiting: true,
       },
     }),
   ],

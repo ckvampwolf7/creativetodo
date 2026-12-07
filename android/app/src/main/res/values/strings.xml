@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <!-- 앱 이름은 src/config/app.ts 와 capacitor.config.ts 에서 함께 바꾼다 -->
+    <!-- 앱 이름은 src/config/app.ts 에서만 바꾼다. 아래 이름들은 scripts/sync-app-name.mjs 가 빌드 전에 맞춘다. -->
     <string name="app_name">creativetodo</string>
     <string name="title_activity_main">creativetodo</string>
     <string name="package_name">com.nicholas.creativetodo</string>

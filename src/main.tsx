@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { AppProvider } from './state/AppState';
 import { createStore } from './storage';
 import { SyncEngine } from './sync/engine';
+import { setUpdateReady } from './platform/update';
 import { App } from './ui/App';
 import './ui/styles.css';
 
@@ -41,10 +42,17 @@ async function start() {
     console.error(e);
     root.render(<p style={{ padding: 24 }}>저장소를 열 수 없습니다. 앱을 다시 열어 주세요.</p>);
   }
-  // 웹: 오프라인에서도 열리도록 서비스 워커 등록
+  // 웹: 오프라인에서도 열리도록 서비스 워커 등록. 새 버전은 사용자가 고를 때 적용한다 (platform/update.ts).
   if (!Capacitor.isNativePlatform() && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
-    registerSW({ immediate: true });
+    const updateSW = registerSW({
+      immediate: true,
+      onNeedRefresh: () => setUpdateReady(() => updateSW(true)),
+      // 열어 둔 채로 오래 쓰는 경우를 위해 한 시간마다 새 버전을 확인한다
+      onRegisteredSW: (_url, reg) => {
+        if (reg) window.setInterval(() => void reg.update().catch(() => undefined), 60 * 60 * 1000);
+      },
+    });
   }
 }
 

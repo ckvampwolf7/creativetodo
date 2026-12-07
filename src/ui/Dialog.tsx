@@ -20,7 +20,10 @@ export function Dialog({ open, onClose, title, children, className }: Props) {
       d.showModal();
     } else if (!open && d.open) {
       d.close();
-      (restore.current as HTMLElement | null)?.focus?.();
+      // 연 버튼이 사라졌으면(예: 재배치 후 알림 막대가 사라짐) 본문으로 초점을 옮긴다
+      const back = restore.current as HTMLElement | null;
+      if (back?.isConnected) back.focus();
+      else document.getElementById('main')?.focus();
     }
   }, [open]);
   return (

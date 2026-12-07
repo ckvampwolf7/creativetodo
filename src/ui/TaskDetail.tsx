@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { completeTask, convertToProject, deleteTask, moveInList, reopenTask, sendToAnytime, sendToSomeday, setAssignee, updateTask, type TaskPatch } from '../domain/rules';
 import type { Task } from '../domain/types';
 import { activeProjects, assigneesOf, sectionsOf } from '../domain/views';
@@ -71,8 +71,31 @@ export function TaskDetail({ task, route, onClose, go }: Props) {
     if (tx && projectId) go({ view: 'project', id: projectId });
   };
 
+  // 열리면 키보드·화면 읽기 사용자가 바로 패널 안에 있도록 초점을 옮긴다 (명세 7장 B6)
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!panel.current?.contains(document.activeElement)) panel.current?.focus({ preventScroll: true });
+  }, []);
+  const close = () => {
+    title.flush();
+    notes.flush();
+    assignee.flush();
+    onClose();
+  };
+
   return (
-    <aside className="detail" aria-label={task.title}>
+    <aside
+      ref={panel}
+      className="detail"
+      aria-label={task.title}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        // Esc: 패널을 닫는다 (입력 중인 내용은 저장). 한글 조합 중이거나 안쪽 대화상자가 처리한 경우는 제외.
+        if (e.key !== 'Escape' || e.nativeEvent.isComposing || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+        e.preventDefault();
+        close();
+      }}
+    >
       <div className="detail__bar">
         <span className="detail__status">{t(`detail.status.${task.status}`)}</span>
         {idx >= 0 && (
@@ -85,7 +108,7 @@ export function TaskDetail({ task, route, onClose, go }: Props) {
             </button>
           </>
         )}
-        <button type="button" className="icon-btn" aria-label={t('detail.close')} onClick={() => { title.flush(); notes.flush(); assignee.flush(); onClose(); }}>
+        <button type="button" className="icon-btn" aria-label={t('detail.close')} onClick={close}>
           <IconClose />
         </button>
       </div>

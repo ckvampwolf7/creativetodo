@@ -32,6 +32,8 @@ export interface AppApi {
   toasts: Toast[];
   saveError: boolean;
   retrySave: () => void;
+  /** 대기 중인 저장이 끝날 때까지 기다린다 (업데이트 새로고침 전) */
+  whenSaved: () => Promise<void>;
   replaceAll: (db: Db) => Promise<void>;
   now: () => Millis;
   sync: SyncEngine;
@@ -221,6 +223,15 @@ export function AppProvider({ store, initial, sync, children }: { store: Store; 
     return () => channel.removeEventListener('message', onMsg);
   }, [store, setBoth, sync]);
 
+  const whenSaved = useCallback(async () => {
+    // blur 로 내보낸 자동 저장이 대기열에 들어올 시간을 준 뒤, 비워질 때까지 (최대 3초) 기다린다
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      if (!flushing.current && queue.current.length === 0) return;
+      if (!flushing.current) await flush();
+    }
+  }, [flush]);
+
   const api = useMemo<AppApi>(
     () => ({
       db,
@@ -233,12 +244,13 @@ export function AppProvider({ store, initial, sync, children }: { store: Store; 
       toasts,
       saveError,
       retrySave: () => void flush(),
+      whenSaved,
       replaceAll,
       now,
       sync,
       syncStatus,
     }),
-    [db, today, store, run, undo, pushToast, toasts, saveError, flush, replaceAll, now, sync, syncStatus],
+    [db, today, store, run, undo, pushToast, toasts, saveError, flush, whenSaved, replaceAll, now, sync, syncStatus],
   );
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;

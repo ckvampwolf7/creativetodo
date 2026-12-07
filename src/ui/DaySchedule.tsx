@@ -118,8 +118,11 @@ export function DaySchedule({ date, selectedTask, onOpenTask, onOpenEvent, onAdd
             if (r.kind === 'free')
               return (
                 <li key={`free-${i}`} className="sched-free">
-                  <span className="sched__time">{hm(r.start)}</span>
-                  <span className="sched-free__text">{t('schedule.free', { d: durationText(Math.round((r.end - r.start) / MINUTE)) })}</span>
+                  <span className="sched__time" aria-hidden="true">{hm(r.start)}</span>
+                  <span className="sched-free__text">
+                    <span className="sr-only">{t('schedule.from', { start: hm(r.start) })} </span>
+                    {t('schedule.free', { d: durationText(Math.round((r.end - r.start) / MINUTE)) })}
+                  </span>
                 </li>
               );
             const it = r.item;
@@ -127,11 +130,12 @@ export function DaySchedule({ date, selectedTask, onOpenTask, onOpenEvent, onAdd
             if (it.kind === 'event') {
               return (
                 <li key={`e-${it.occ.eventId}-${it.occ.date}`} className={`sched-item sched-item--event ${it.conflict ? 'is-conflict' : ''}`}>
-                  <span className="sched__time">
+                  <span className="sched__time" aria-hidden="true">
                     {hm(it.start)}
                     <span className="sched__end">{hm(it.end)}</span>
                   </span>
                   <button type="button" className="sched-card" onClick={() => onOpenEvent({ eventId: it.occ.eventId, date: it.occ.date })}>
+                    <span className="sr-only">{t('schedule.range', { start: hm(it.start), end: hm(it.end) })} </span>
                     <span className="sched-card__title">{it.occ.title}</span>
                     <span className="sched-card__meta">
                       <span className="tag tag--event">{t('schedule.event')}</span>
@@ -154,7 +158,7 @@ export function DaySchedule({ date, selectedTask, onOpenTask, onOpenEvent, onAdd
                 key={`b-${it.task.id}`}
                 className={`sched-item sched-item--task ${done ? 'is-done' : ''} ${it.conflict && !done ? 'is-conflict' : ''} ${it.inProgress ? 'is-doing' : ''} ${it.task.id === selectedTask ? 'is-selected' : ''}`}
               >
-                <span className="sched__time">
+                <span className="sched__time" aria-hidden="true">
                   {hm(it.start)}
                   <span className="sched__end">{hm(it.end)}</span>
                 </span>
@@ -174,6 +178,7 @@ export function DaySchedule({ date, selectedTask, onOpenTask, onOpenEvent, onAdd
                     </svg>
                   </button>
                   <button type="button" className="sched-card__body" onClick={() => onOpenTask(it.task.id)}>
+                    <span className="sr-only">{t('schedule.range', { start: hm(it.start), end: hm(it.end) })} </span>
                     <span className="sched-card__title">{title}</span>
                     <span className="sched-card__meta">
                       <span>{len}</span>

@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// 버전은 package.json 한 곳에서 정한다. 업데이트를 설치하려면 version 을 올린다 (versionCode 가 커져야 기존 앱 위에 설치된다).
+// 1.2.3 → versionCode 10203
+def appPkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+def appVersion = appPkg.version.toString()
+def appVersionCode = appVersion.tokenize('.-')[0..2].collect { it as int }.with { it[0] * 10000 + it[1] * 100 + it[2] }
+
 android {
     namespace = "com.nicholas.creativetodo"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +13,8 @@ android {
         applicationId "com.nicholas.creativetodo"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

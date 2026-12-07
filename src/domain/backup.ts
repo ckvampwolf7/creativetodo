@@ -1,5 +1,5 @@
 /** JSON 백업·복원 (명세 4장 '저장과 백업'). 웹과 Android 가 같은 형식을 쓴다. */
-import { BACKUP_FORMAT, BACKUP_FORMAT_VERSION, DATA_SCHEMA_VERSION } from '../config/app';
+import { APP_NAME, BACKUP_FORMAT, BACKUP_FORMAT_VERSION, DATA_SCHEMA_VERSION } from '../config/app';
 import { isISODate } from './dates';
 import { emptyDb } from './db';
 import { migrateRecords } from './migrate';
@@ -42,7 +42,7 @@ export function exportBackup(db: Db, now: Millis): BackupFile {
   };
 }
 
-export function backupFileName(now: Millis, prefix = 'creativetodo'): string {
+export function backupFileName(now: Millis, prefix = APP_NAME): string {
   const d = new Date(now);
   const p = (n: number) => String(n).padStart(2, '0');
   return `${prefix}-backup-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`;

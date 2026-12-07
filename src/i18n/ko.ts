@@ -13,6 +13,7 @@ export const ko = {
   'nav.newProject': '새 프로젝트',
   'nav.newArea': '새 영역',
   'nav.menu': '메뉴',
+  'a11y.skipToMain': '본문으로 건너뛰기',
   'nav.back': '뒤로',
 
   'add.placeholder': '할 일 입력 후 Enter',
@@ -160,6 +161,10 @@ export const ko = {
   'toast.converted': '프로젝트로 전환했습니다',
   'toast.checklistRemoved': '항목을 삭제했습니다',
   'toast.undo': '실행 취소',
+  'toast.undoKey': '실행 취소 (Ctrl+Z)',
+  'update.ready': '새 버전이 준비되었습니다',
+  'update.reload': '새로고침',
+  'update.later': '나중에 (앱을 다시 열면 적용)',
   'toast.undone': '되돌렸습니다',
   'toast.restoredBackup': '백업을 복원했습니다',
 
@@ -213,6 +218,8 @@ export const ko = {
   'schedule.alertHint': '재배치하면 미리보기에서 확인한 뒤 적용합니다.',
   'schedule.empty': '정해 둔 시간이 없습니다. 작업을 열어 시간을 정하거나 약속을 추가하세요.',
   'schedule.free': '빈 시간 {d}',
+  'schedule.range': '{start}부터 {end}까지',
+  'schedule.from': '{start}부터',
   'schedule.event': '약속',
   'schedule.repeat': '매주',
   'schedule.changed': '이번만 변경',
