@@ -19,3 +19,5 @@ supabase/tests/test-accounts.local.json
 
 # 스토어 그래픽 결과물 (npm run store-assets 로 다시 만든다)
 store/
+.vercel
+.env*

@@ -23,13 +23,14 @@
 | 스토어 그래픽 | `npm run store-assets` → `store/` |
 | 스토어 문구·양식 답 | `docs/release/play-listing.md` |
 | 앱 이름 | `src/config/app.ts` 한 곳 |
-| 웹 배포 | `npm run deploy:web` — 빌드한 `dist/` 만 Vercel 프로덕션에 올린다 |
+| 웹 배포 | GitHub `main` 에 push → Vercel 자동 배포 (`vercel.json`). 직접 올릴 때는 `npm run deploy:web` |
 
 ## 2. 직접 해야 하는 것 (순서대로)
 
 ### 2.0 웹 공개 (Vercel)
 - [x] 2026-12-07 첫 배포: Vercel 팀 superspreader, 프로젝트 `creativetodo`, 주소 https://creativetodo-xi.vercel.app (`creativetodo.vercel.app` 은 다른 사람이 쓰고 있다). `/`, `/privacy.html`, `/delete-account.html` 확인.
-- 다시 배포할 때: `npm run deploy:web` (묻지 않고 같은 프로젝트에 올린다). 이 컴퓨터에 Vercel 로그인이 없으면 먼저 `npx vercel login`.
+- 2026-12-07 GitHub 연결: https://github.com/ckvampwolf7/creativetodo 의 `main` 에 push 하면 Vercel 이 `vercel.json` 대로 빌드(`npm ci`, `npm run build`, `dist/`)해 프로덕션에 올린다. 다른 브랜치는 미리보기 배포가 된다.
+- GitHub 없이 바로 올릴 때: `npm run deploy:web` (빌드한 `dist/` 를 같은 프로젝트에 올린다). 이 컴퓨터에 Vercel 로그인이 없으면 먼저 `npx vercel login`.
 - 주소를 바꾸면(자체 도메인 등) `src/config/app.ts` 의 `WEB_URL` 과 `play-listing.md` 의 두 주소를 고치고, 웹을 다시 배포하고 앱도 다시 빌드한다 (앱의 설정 > 정보 링크가 이 주소를 쓴다).
 
 ### 2.1 이름과 방침
