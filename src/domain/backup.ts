@@ -1,9 +1,9 @@
 /** JSON 백업·복원 (명세 4장 '저장과 백업'). 웹과 Android 가 같은 형식을 쓴다. */
 import { BACKUP_FORMAT, BACKUP_FORMAT_VERSION, DATA_SCHEMA_VERSION } from '../config/app';
 import { isISODate } from './dates';
-import { defaultSettings } from './db';
+import { emptyDb } from './db';
 import { migrateRecords } from './migrate';
-import type { Area, Db, EntityName, Millis, Project, Section, Settings, Task, Tombstone } from './types';
+import type { Area, CalEvent, Db, EntityName, Millis, Project, Section, Settings, Task, TimeBlock, Tombstone } from './types';
 import { ENTITY_NAMES } from './types';
 
 export interface BackupFile {
@@ -16,6 +16,8 @@ export interface BackupFile {
     projects: Project[];
     areas: Area[];
     sections: Section[];
+    timeBlocks: TimeBlock[];
+    events: CalEvent[];
     tombstones: Tombstone[];
     settings: Settings;
   };
@@ -32,6 +34,8 @@ export function exportBackup(db: Db, now: Millis): BackupFile {
       projects: Object.values(db.projects),
       areas: Object.values(db.areas),
       sections: Object.values(db.sections),
+      timeBlocks: Object.values(db.timeBlocks),
+      events: Object.values(db.events),
       tombstones: Object.values(db.tombstones),
       settings: db.settings,
     },
@@ -90,6 +94,23 @@ const validators: Record<EntityName, (r: Obj) => boolean> = {
     isNullable(r.deletedAt, isNum),
   areas: (r) => checkMeta(r) && isStr(r.name) && isNum(r.order),
   sections: (r) => checkMeta(r) && isStr(r.projectId) && isStr(r.name) && isNum(r.order),
+  timeBlocks: (r) => checkMeta(r) && isStr(r.taskId) && isNum(r.start) && isNum(r.end) && r.end > r.start && typeof r.locked === 'boolean',
+  events: (r) =>
+    checkMeta(r) &&
+    isStr(r.title) &&
+    isStr(r.notes) &&
+    isNum(r.start) &&
+    isNum(r.end) &&
+    r.end > r.start &&
+    (r.repeat === null ||
+      (isObj(r.repeat) &&
+        Array.isArray(r.repeat.weekdays) &&
+        r.repeat.weekdays.every((d) => isNum(d) && d >= 1 && d <= 7) &&
+        isDateOrNull(r.repeat.until))) &&
+    isObj(r.overrides) &&
+    Object.entries(r.overrides).every(
+      ([k, o]) => isISODate(k) && isObj(o) && (o.start === undefined || isNum(o.start)) && (o.end === undefined || isNum(o.end)) && (o.cancelled === undefined || typeof o.cancelled === 'boolean'),
+    ),
 };
 
 function checkSettings(s: unknown): s is Settings {
@@ -120,7 +141,7 @@ export function parseBackup(text: string): ParseResult {
   if (!isObj(raw.data)) return { ok: false, error: 'wrongFormat' };
   const data = migrateRecords(raw.data, schemaVersion);
 
-  const db: Db = { tasks: {}, projects: {}, areas: {}, sections: {}, tombstones: {}, settings: defaultSettings() };
+  const db: Db = emptyDb();
   for (const e of ENTITY_NAMES) {
     const list = data[e];
     if (!Array.isArray(list)) return { ok: false, error: 'wrongFormat' };

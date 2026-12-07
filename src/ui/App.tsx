@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { addTask } from '../domain/rules';
+import { addTask, setInProgress } from '../domain/rules';
+import type { ISODate } from '../domain/types';
 import { t } from '../i18n';
 import { useApp } from '../state/AppState';
 import { useRoute, type Route } from '../state/route';
 import { listenQuickAdd, type QuickAddIntent } from '../platform/quickAdd';
+import { listenNoticeActions, onPrefsChange, syncNotices, type NoticeAction } from '../platform/notifier';
+import { EventDialog, type EventDialogTarget } from './EventDialog';
+import { NoticeBar } from './NoticeBar';
 import { QuickAddDialog } from './QuickAdd';
+import { ReschedulePreview } from './ReschedulePreview';
 import { SettingsView } from './Settings';
 import { Sidebar } from './Sidebar';
 import { TaskDetail } from './TaskDetail';
 import { Toasts } from './Toasts';
 import { IconPlus } from './icons';
-import { AnytimeView, AreaView, InboxView, LogbookView, ProjectView, SomedayView, TodayView, TrashView, UpcomingView, type ViewProps } from './Views';
+import { AnytimeView, AreaView, DayView, InboxView, LogbookView, ProjectView, SomedayView, TodayView, TrashView, UpcomingView, type ScheduleActions, type ViewProps } from './Views';
 
 function useMedia(q: string): boolean {
   const [m, setM] = useState(() => window.matchMedia(q).matches);
@@ -31,10 +36,14 @@ function isTyping(el: Element | null): boolean {
 }
 
 export function App() {
-  const { db, run } = useApp();
+  const { db, run, today, toast } = useApp();
   const [route, go] = useRoute();
   const narrow = useMedia('(max-width: 759px)');
   const [quickAdd, setQuickAdd] = useState(false);
+  const [eventTarget, setEventTarget] = useState<EventDialogTarget | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState<ISODate | null>(null);
+  const latest = useRef({ db, today });
+  latest.current = { db, today };
   const pushedTask = useRef(false);
   const quickAddRef = useRef(quickAdd);
   quickAddRef.current = quickAdd;
@@ -62,6 +71,10 @@ export function App() {
       go(rest as Route, { replace: true });
     }
   }, [route, go]);
+
+  const pushedTaskReset = () => {
+    pushedTask.current = false;
+  };
 
   const navigate = useCallback(
     (r: Route) => {
@@ -110,7 +123,9 @@ export function App() {
     let remove: (() => void) | undefined;
     void import('@capacitor/app').then(({ App: CapApp }) =>
       CapApp.addListener('backButton', ({ canGoBack }) => {
-        if (quickAddRef.current) setQuickAdd(false);
+        const openDialog = document.querySelector('dialog[open]');
+        if (openDialog) openDialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+        else if (quickAddRef.current) setQuickAdd(false);
         else if (canGoBack) window.history.back();
         else void CapApp.exitApp();
       }).then((h) => (remove = () => void h.remove())),
@@ -118,12 +133,62 @@ export function App() {
     return () => remove?.();
   }, []);
 
+  const sched: ScheduleActions = {
+    openEvent: (e) => setEventTarget({ mode: 'edit', ...e }),
+    addEvent: (date) => setEventTarget({ mode: 'new', date }),
+    reschedule: (date) => setRescheduleDate(date),
+  };
+
+  // 예약된 알림을 일정에 맞춘다: 변경·실행 취소·복원 직후, 날짜가 바뀔 때, 앱으로 돌아올 때, 알림 설정을 바꿀 때
+  const [prefsTick, setPrefsTick] = useState(0);
+  useEffect(() => onPrefsChange(() => setPrefsTick((x) => x + 1)), []);
+  useEffect(() => {
+    const id = window.setTimeout(() => void syncNotices(db, today), 300);
+    return () => window.clearTimeout(id);
+  }, [db, today, prefsTick]);
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void syncNotices(latest.current.db, latest.current.today);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  // 알림의 ‘시작’·‘재배치’·누르기 (A2)
+  useEffect(
+    () =>
+      listenNoticeActions((a: NoticeAction) => {
+        const { db: cur, today: tdy } = latest.current;
+        const dayRoute = (date: ISODate, task?: string): Route => (date === tdy ? { view: 'today', task } : { view: 'day', date, task });
+        const block = a.taskId ? cur.timeBlocks[a.taskId] : undefined;
+        const changed = a.kind === 'block' && (!block || block.start !== a.start || !!cur.tasks[a.taskId!]?.completedAt);
+        if (a.action === 'reschedule') {
+          pushedTaskReset();
+          go(dayRoute(a.date >= tdy ? a.date : tdy));
+          setRescheduleDate(a.date >= tdy ? a.date : tdy);
+          return;
+        }
+        if (changed) {
+          // 그사이 일정이 바뀌었으면 최신 시간표를 보여 준다
+          go(dayRoute(a.date));
+          toast(t('notify.changed'));
+          return;
+        }
+        if (a.action === 'start' && a.taskId) {
+          const id = a.taskId;
+          run((d, now) => setInProgress(d, id, true, now, tdy), { toast: t('toast.started') });
+        }
+        go(dayRoute(a.date, a.taskId));
+      }),
+    [go, run, toast], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
   const selected = route.task ? db.tasks[route.task] : undefined;
   useEffect(() => {
     if (route.task && (!selected || selected.deletedAt)) closeTask();
   }, [route.task, selected, closeTask]);
 
-  const props: ViewProps = { route, openTask, go: navigate, narrow };
+  const props: ViewProps = { route, openTask, go: navigate, narrow, sched };
   let view;
   switch (route.view) {
     case 'inbox':
@@ -152,6 +217,9 @@ export function App() {
       break;
     case 'area':
       view = <AreaView {...props} route={route} />;
+      break;
+    case 'day':
+      view = <DayView {...props} route={route} />;
       break;
     case 'nav':
       view = null;
@@ -182,6 +250,9 @@ export function App() {
         </button>
       )}
       <QuickAddDialog open={quickAdd} onClose={() => setQuickAdd(false)} />
+      <EventDialog target={eventTarget} onClose={() => setEventTarget(null)} />
+      <ReschedulePreview date={rescheduleDate} onClose={() => setRescheduleDate(null)} />
+      <NoticeBar />
       <Toasts />
     </div>
   );

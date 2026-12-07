@@ -9,6 +9,7 @@ import { isPersisted, requestPersistence } from '../platform/persist';
 import { ChoiceDialog } from './Dialog';
 import type { ViewProps } from './Views';
 import { IconMenu } from './icons';
+import { NotifySettings, PlanningSettings } from './SettingsSchedule';
 
 declare const __APP_VERSION__: string;
 
@@ -67,6 +68,9 @@ export function SettingsView({ go, narrow }: ViewProps) {
         </div>
       </header>
 
+      <PlanningSettings />
+      <NotifySettings />
+
       <div className="settings-block">
         <h2 className="group-title">{t('settings.backup')}</h2>
         <p className="settings-text">{t('settings.exportHint')}</p>
@@ -99,9 +103,6 @@ export function SettingsView({ go, narrow }: ViewProps) {
           </p>
         )}
         <p className="settings-text">{t('settings.pending', { n: pendingCount })}</p>
-        <p className="settings-text">
-          {t('settings.planning')}: {db.settings.timeZone}
-        </p>
         <p className="settings-text settings-text--quiet">{t('settings.version', { v: __APP_VERSION__ })}</p>
       </div>
 

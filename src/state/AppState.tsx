@@ -7,6 +7,9 @@ import type { Db, Millis, Tx } from '../domain/types';
 import { newId } from '../domain/ids';
 import type { Store } from '../storage';
 import { requestPersistence } from '../platform/persist';
+import { savesTimedItem } from '../domain/notify';
+import { askPermissionOnce, syncNotices } from '../platform/notifier';
+import { t as tr } from '../i18n';
 
 export interface Toast {
   id: string;
@@ -51,6 +54,8 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
   const persistAsked = useRef(false);
   const now = useCallback(() => Date.now(), []);
   const [today, setToday] = useState(() => dateIn(initial.settings.timeZone, Date.now()));
+  const todayRef = useRef(today);
+  todayRef.current = today;
 
   const setBoth = useCallback((next: Db) => {
     dbRef.current = next;
@@ -96,6 +101,8 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
       setBoth(after);
       queue.current.push(tx);
       void flush();
+      // 처음으로 시각이 있는 일정을 만들 때 알림 권한을 묻는다 (거절해도 저장은 그대로)
+      if (savesTimedItem(tx)) void askPermissionOnce().then(() => syncNotices(dbRef.current, todayRef.current));
       if (opts?.toast) pushToast({ message: opts.toast, undo: opts.undoable === false ? undefined : { before, tx } });
       return tx;
     },
@@ -108,9 +115,18 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
       setToasts((list) => list.filter((x) => x.id !== toastId));
       if (!t?.undo) return;
       const { before, tx } = t.undo;
-      run((cur, at) => invertTx(before, cur, tx, at), { toast: undefined });
+      // 이 기기나 다른 탭·기기에서 관련 항목을 다시 수정했으면 실행 취소하지 않는다 (명세 5.5)
+      const cur = dbRef.current;
+      const touched =
+        tx.puts.some((p) => (cur[p.entity] as Record<string, { rev: number }>)[p.record.id]?.rev !== p.record.rev) ||
+        tx.removes.some((r) => !!(cur[r.entity] as Record<string, unknown>)[r.id]);
+      if (touched) {
+        pushToast({ message: tr('undo.stale') });
+        return;
+      }
+      run((d, at) => invertTx(before, d, tx, at), { toast: undefined });
     },
-    [toasts, run],
+    [toasts, run, pushToast],
   );
 
   const replaceAll = useCallback(
@@ -134,6 +150,10 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
       window.removeEventListener('focus', tick);
     };
   }, []);
+
+  // 계획 시간대가 바뀌면 오늘도 다시 계산한다
+  const tz = db.settings.timeZone;
+  useEffect(() => setToday(dateIn(tz, Date.now())), [tz]);
 
   // 30일이 지난 휴지통 항목 정리
   useEffect(() => {

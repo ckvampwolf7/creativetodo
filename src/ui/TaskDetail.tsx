@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { useApp } from '../state/AppState';
 import type { Route } from '../state/route';
 import { IconClose, IconDown, IconUp } from './icons';
+import { TaskTime } from './TaskTime';
 import { siblingIds } from './visible';
 
 interface Props {
@@ -180,6 +181,8 @@ export function TaskDetail({ task, route, onClose }: Props) {
           </label>
         )}
       </div>
+
+      <TaskTime task={task} />
 
       <div className="detail__actions">
         {done ? (

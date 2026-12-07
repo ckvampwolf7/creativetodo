@@ -63,3 +63,21 @@ export const IconBack = (p: P) => (
 export const IconFlag = (p: P) => (
   <svg {...base({ width: 14, height: 14, ...p })}><path d="M6 21V4.5M6 4.5h10.5l-2 4 2 4H6" /></svg>
 );
+export const IconPrev = (p: P) => (
+  <svg {...base(p)}><path d="m14.5 6-6 6 6 6" /></svg>
+);
+export const IconNext = (p: P) => (
+  <svg {...base(p)}><path d="m9.5 6 6 6-6 6" /></svg>
+);
+export const IconLock = (p: P) => (
+  <svg {...base(p)}><rect x="5.5" y="10.5" width="13" height="9.5" rx="1.6" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg>
+);
+export const IconRepeat = (p: P) => (
+  <svg {...base(p)}><path d="M5 11V9.5A2.5 2.5 0 0 1 7.5 7H18l-2.5-2.5M19 13v1.5a2.5 2.5 0 0 1-2.5 2.5H6l2.5 2.5" /></svg>
+);
+export const IconShuffle = (p: P) => (
+  <svg {...base(p)}><path d="M4 7h3.5c4 0 5 10 9 10H20M4 17h3.5c1.6 0 2.7-1.6 3.6-3.6M13 10.6c.9-2 2-3.6 3.5-3.6H20M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5" /></svg>
+);
+export const IconBell = (p: P) => (
+  <svg {...base(p)}><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.5H5z" /><path d="M10 20.2a2.2 2.2 0 0 0 4 0" /></svg>
+);

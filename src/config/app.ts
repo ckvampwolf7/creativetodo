@@ -7,5 +7,5 @@ export const THEME_COLOR = '#1f3a34';
 export const BACKUP_FORMAT = 'creativetodo-backup';
 export const BACKUP_FORMAT_VERSION = 1;
 /** 저장 데이터 스키마 버전. 바꾸면 domain/migrate.ts 에 이전 규칙을 추가한다. */
-export const DATA_SCHEMA_VERSION = 1;
+export const DATA_SCHEMA_VERSION = 2;
 export const TRASH_RETENTION_DAYS = 30;

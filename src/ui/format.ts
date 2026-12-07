@@ -24,3 +24,12 @@ export function shortDateTime(ms: number): string {
   const d = new Date(ms);
   return `${d.getMonth() + 1}월 ${d.getDate()}일`;
 }
+
+/** 90 → ‘1시간 30분’ */
+export function durationText(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  if (h && m) return t('duration.hm', { h, m });
+  if (h) return t('duration.h', { h });
+  return t('duration.m', { m });
+}

@@ -1,5 +1,6 @@
 /** 목록 조회 (명세 2장). 모든 목록은 같은 레코드를 조회하며 ID 기준으로 한 번씩만 보여 준다. */
-import { diffDays, minDate } from './dates';
+import { addDays, diffDays, minDate } from './dates';
+import { activeBlock, blockDate, occurrencesOn, type Occurrence } from './schedule';
 import type { Db, ISODate, Project, Section, Task } from './types';
 
 export function byOrder(a: Task, b: Task): number {
@@ -60,6 +61,22 @@ export function todayEntries(db: Db, today: ISODate): TodayEntry[] {
   return out.sort((a, b) => byOrder(a.task, b.task));
 }
 
+/**
+ * 그 날짜의 ‘시간 미정’: 시간표에 블록이 없는 작업.
+ * 오늘은 이월·당일 마감을 포함한 오늘 목록에서, 다른 날은 그날이 실행일인 작업에서 고른다.
+ */
+export function untimedEntries(db: Db, date: ISODate, today: ISODate): TodayEntry[] {
+  const onDate = (t: Task) => {
+    const b = activeBlock(db, t, today);
+    return !!b && blockDate(db, b) === date;
+  };
+  if (date === today) return todayEntries(db, today).filter((e) => !onDate(e.task));
+  return Object.values(db.tasks)
+    .filter((t) => isOpen(t) && t.doDate === date && !onDate(t))
+    .sort(byOrder)
+    .map((task) => ({ task, carriedDays: 0, dueToday: false, overdue: false }));
+}
+
 export interface UpcomingEntry {
   task: Task;
   date: ISODate;
@@ -70,7 +87,12 @@ export interface UpcomingEntry {
 export interface UpcomingDay {
   date: ISODate;
   entries: UpcomingEntry[];
+  /** 그날의 약속 (반복 회차 포함) */
+  events: Occurrence[];
 }
+
+/** 예정에 약속을 보여 줄 기간 */
+export const UPCOMING_EVENT_DAYS = 14;
 
 /** 예정: 미래의 실행일·마감을 날짜순으로. 실행과 마감이 다른 날이면 각각 표시한다. */
 export function upcomingDays(db: Db, today: ISODate): UpcomingDay[] {
@@ -91,9 +113,18 @@ export function upcomingDays(db: Db, today: ISODate): UpcomingDay[] {
       if (dlFuture) push({ task: t, date: dl!, isDo: false, isDeadline: true });
     }
   }
+  const events = new Map<ISODate, Occurrence[]>();
+  for (let i = 1; i <= UPCOMING_EVENT_DAYS; i++) {
+    const d = addDays(today, i);
+    const occ = occurrencesOn(db, d).filter((o) => o.date === d);
+    if (occ.length) {
+      events.set(d, occ);
+      if (!map.has(d)) map.set(d, []);
+    }
+  }
   return [...map.entries()]
     .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([date, entries]) => ({ date, entries: entries.sort((a, b) => byOrder(a.task, b.task)) }));
+    .map(([date, entries]) => ({ date, entries: entries.sort((a, b) => byOrder(a.task, b.task)), events: events.get(date) ?? [] }));
 }
 
 /** 언제든지: 분류가 끝난 미완료 작업 중 지금 착수할 수 있는 일 (미래 실행일·보류 제외) */

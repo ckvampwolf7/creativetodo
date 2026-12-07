@@ -10,12 +10,15 @@ type RawData = Record<string, unknown> & {
   projects?: unknown;
   areas?: unknown;
   sections?: unknown;
+  timeBlocks?: unknown;
+  events?: unknown;
   tombstones?: unknown;
   settings?: unknown;
 };
 
 const steps: { from: number; run: (d: RawData) => RawData }[] = [
-  // 예: { from: 1, run: (d) => ({ ...d, tasks: (d.tasks as any[]).map((t) => ({ ...t, newField: null })) }) },
+  // v1 → v2: 하루 시간표(시간 블록)와 고정 약속 추가
+  { from: 1, run: (d) => ({ ...d, timeBlocks: d.timeBlocks ?? [], events: d.events ?? [] }) },
 ];
 
 export function migrateRecords(data: RawData, fromVersion: number): RawData {

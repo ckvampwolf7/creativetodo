@@ -4,7 +4,9 @@
  */
 import { TxBuilder } from './db';
 import { newId } from './ids';
-import type { Area, Db, ISODate, Millis, Project, ProjectFeature, Section, Task, Tx } from './types';
+import { activeBlock, blockDate } from './schedule';
+import type { Area, CalEvent, Db, EventRepeat, ISODate, Millis, Project, ProjectFeature, Section, Settings, Task, Tx } from './types';
+import { MINUTE, floorMinute, fromZoned, toZoned } from './zoned';
 
 export type AddTarget =
   | { kind: 'inbox' }
@@ -134,6 +136,16 @@ export function updateTask(db: Db, id: string, patch: TaskPatch, now: Millis): T
     next.durationMin = Math.max(1, Math.round(next.durationMin));
   }
   const b = new TxBuilder(db, now);
+  const block = db.timeBlocks[id];
+  if (block) {
+    // 블록 날짜와 실행일은 함께 저장한다: 실행일을 다른 날로 바꾸면 블록을 해제한다 (마감일은 그대로).
+    if (next.doDate !== undefined && next.doDate !== blockDate(db, block)) {
+      b.remove('timeBlocks', id);
+      next.inProgressAt = null;
+    } else if (next.durationMin !== undefined && next.durationMin !== null && !cur.completedAt) {
+      b.update('timeBlocks', id, { end: block.start + next.durationMin * MINUTE });
+    }
+  }
   b.update('tasks', id, next);
   return b.build();
 }
@@ -153,23 +165,38 @@ export function sendToSomeday(db: Db, id: string, now: Millis): Tx | null {
   if (!cur) return null;
   const b = new TxBuilder(db, now);
   b.update('tasks', id, { status: 'someday', doDate: null, inProgressAt: null });
+  b.remove('timeBlocks', id);
   return b.build();
+}
+
+/**
+ * 완료 처리. 블록이 끝나기 전에 완료하면 블록을 완료 시각까지로 줄이고, 시작 전에 완료하면 블록을 해제한다.
+ * 남은 시간은 빈 시간이 되며 소요 분은 바꾸지 않는다.
+ */
+function completeIn(b: TxBuilder, db: Db, task: Task, now: Millis): void {
+  b.update('tasks', task.id, { completedAt: now, inProgressAt: null });
+  const block = db.timeBlocks[task.id];
+  if (!block) return;
+  const at = floorMinute(now);
+  if (at <= block.start) b.remove('timeBlocks', task.id);
+  else if (at < block.end) b.update('timeBlocks', task.id, { end: at });
 }
 
 export function completeTask(db: Db, id: string, now: Millis): Tx | null {
   const cur = db.tasks[id];
   if (!cur || cur.completedAt) return null;
   const b = new TxBuilder(db, now);
-  b.update('tasks', id, { completedAt: now, inProgressAt: null });
+  completeIn(b, db, cur, now);
   return b.build();
 }
 
-/** 다시 열기. ID·날짜·프로젝트는 그대로이며, 완료된 프로젝트의 작업이면 프로젝트도 다시 연다. */
+/** 다시 열기. ID·날짜·프로젝트는 그대로이며 시간 미정으로 돌아간다. 완료된 프로젝트의 작업이면 프로젝트도 다시 연다. */
 export function reopenTask(db: Db, id: string, now: Millis): Tx | null {
   const cur = db.tasks[id];
   if (!cur || !cur.completedAt) return null;
   const b = new TxBuilder(db, now);
   b.update('tasks', id, { completedAt: null });
+  b.remove('timeBlocks', id);
   if (cur.projectId) {
     const p = db.projects[cur.projectId];
     if (p?.completedAt) b.update('projects', p.id, { completedAt: null });
@@ -182,6 +209,8 @@ export function deleteTask(db: Db, id: string, now: Millis): Tx | null {
   if (!cur || cur.deletedAt) return null;
   const b = new TxBuilder(db, now);
   b.update('tasks', id, { deletedAt: now, inProgressAt: null, deletedWithProjectId: null });
+  // 시간 블록을 해제한다. 직후 실행 취소는 역 트랜잭션으로 블록까지 복원한다.
+  b.remove('timeBlocks', id);
   return b.build();
 }
 
@@ -284,7 +313,7 @@ export function completeProject(db: Db, id: string, now: Millis, mode?: Complete
   if (open.length > 0 && !mode) return null;
   const b = new TxBuilder(db, now);
   for (const t of open) {
-    if (mode === 'completeAll') b.update('tasks', t.id, { completedAt: now, inProgressAt: null });
+    if (mode === 'completeAll') completeIn(b, db, t, now);
     else b.update('tasks', t.id, { projectId: null, sectionId: null, areaId: p.areaId, status: t.status === 'inbox' ? 'active' : t.status });
   }
   b.update('projects', id, { completedAt: now });
@@ -305,7 +334,10 @@ export function deleteProject(db: Db, id: string, now: Millis): Tx | null {
   if (!p || p.deletedAt) return null;
   const b = new TxBuilder(db, now);
   for (const t of Object.values(db.tasks)) {
-    if (t.projectId === id && !t.deletedAt) b.update('tasks', t.id, { deletedAt: now, inProgressAt: null, deletedWithProjectId: id });
+    if (t.projectId === id && !t.deletedAt) {
+      b.update('tasks', t.id, { deletedAt: now, inProgressAt: null, deletedWithProjectId: id });
+      b.remove('timeBlocks', t.id);
+    }
   }
   b.update('projects', id, { deletedAt: now });
   return b.build();
@@ -401,4 +433,199 @@ export function purgeTrash(db: Db, now: Millis, retentionDays: number): Tx | nul
     }
   }
   return any ? b.build() : null;
+}
+
+// ───────── 시간 블록 ─────────
+
+/**
+ * 시간 블록 지정·변경. 블록 날짜와 실행일을 함께 저장하고, 블록 길이를 소요 분에도 저장한다.
+ * 수신함·언젠가 항목은 실행일이 생기므로 active 가 된다.
+ */
+export function setBlock(db: Db, taskId: string, start: Millis, end: Millis, now: Millis): Tx | null {
+  const task = db.tasks[taskId];
+  if (!task || task.deletedAt || end <= start) return null;
+  const tz = db.settings.timeZone;
+  const date = toZoned(start, tz).date;
+  // 시작과 종료는 같은 날짜에 둔다.
+  if (toZoned(end - 1, tz).date !== date) return null;
+  const b = new TxBuilder(db, now);
+  const cur = db.timeBlocks[taskId];
+  if (cur) b.update('timeBlocks', taskId, { start, end });
+  else b.create('timeBlocks', { id: taskId, taskId, start, end, locked: false, createdAt: now, updatedAt: now, rev: db.tombstones[taskId] ? 2 : 1 });
+  b.update('tasks', taskId, {
+    doDate: date,
+    durationMin: Math.round((end - start) / MINUTE),
+    status: 'active',
+  });
+  return b.build();
+}
+
+/** 블록 해제 (소요 분은 남는다) */
+export function clearBlock(db: Db, taskId: string, now: Millis): Tx | null {
+  if (!db.timeBlocks[taskId]) return null;
+  const b = new TxBuilder(db, now);
+  b.remove('timeBlocks', taskId);
+  b.update('tasks', taskId, { inProgressAt: null });
+  return b.build();
+}
+
+export function setBlockLocked(db: Db, taskId: string, locked: boolean, now: Millis): Tx | null {
+  if (!db.timeBlocks[taskId]) return null;
+  const b = new TxBuilder(db, now);
+  b.update('timeBlocks', taskId, { locked });
+  return b.build();
+}
+
+/**
+ * 진행 중 표시. 사용자가 직접 표시하며, 유효한 시간 블록이 있는 작업에만, 한 번에 하나만 표시할 수 있다.
+ * 블록 시간 밖에서 표시하면 블록을 현재 시각부터 같은 길이로 옮긴다 (겹침은 화면에 표시).
+ */
+export function setInProgress(db: Db, taskId: string, on: boolean, now: Millis, today: ISODate): Tx | null {
+  const task = db.tasks[taskId];
+  if (!task || task.completedAt || task.deletedAt) return null;
+  const b = new TxBuilder(db, now);
+  if (!on) {
+    b.update('tasks', taskId, { inProgressAt: null });
+    return b.build();
+  }
+  const block = activeBlock(db, task, today);
+  if (!block) return null;
+  for (const t of Object.values(db.tasks)) if (t.id !== taskId && t.inProgressAt) b.update('tasks', t.id, { inProgressAt: null });
+  if (now < block.start || now >= block.end) {
+    const start = floorMinute(now);
+    const len = block.end - block.start;
+    const tz = db.settings.timeZone;
+    const date = toZoned(start, tz).date;
+    // 자정을 넘기면 그날 끝까지만
+    const dayEnd = fromZoned(date, 24 * 60, tz);
+    b.update('timeBlocks', taskId, { start, end: Math.min(start + len, dayEnd) });
+    b.update('tasks', taskId, { doDate: date });
+  }
+  b.update('tasks', taskId, { inProgressAt: now });
+  return b.build();
+}
+
+// ───────── 고정 약속 ─────────
+
+export interface EventInput {
+  title: string;
+  start: Millis;
+  end: Millis;
+  repeat: EventRepeat | null;
+  notes?: string;
+}
+
+export function addEvent(db: Db, input: EventInput, now: Millis): { tx: Tx; event: CalEvent } | null {
+  const title = cleanTitle(input.title);
+  if (!title || input.end <= input.start) return null;
+  const b = new TxBuilder(db, now);
+  const event = b.create('events', {
+    id: newId(),
+    createdAt: now,
+    updatedAt: now,
+    rev: 1,
+    title,
+    notes: input.notes ?? '',
+    start: input.start,
+    end: input.end,
+    repeat: normalizeRepeat(input.repeat),
+    overrides: {},
+  });
+  return { tx: b.build(), event };
+}
+
+function normalizeRepeat(r: EventRepeat | null): EventRepeat | null {
+  if (!r || r.weekdays.length === 0) return null;
+  return { weekdays: [...new Set(r.weekdays)].sort(), until: r.until };
+}
+
+/**
+ * 약속 수정.
+ * - scope 'all': 제목·시각·반복을 전체에 적용 (반복이면 시각은 벽시계로 모든 회차에 적용)
+ * - scope 'once': 반복 약속의 그 날짜 회차만 시각을 바꾼다
+ */
+export function updateEvent(
+  db: Db,
+  id: string,
+  patch: { title?: string; start?: Millis; end?: Millis; repeat?: EventRepeat | null; notes?: string },
+  scope: 'all' | 'once',
+  occurrenceDate: ISODate | null,
+  now: Millis,
+): Tx | null {
+  const ev = db.events[id];
+  if (!ev) return null;
+  const b = new TxBuilder(db, now);
+  if (scope === 'once' && ev.repeat && occurrenceDate) {
+    const o = { ...(ev.overrides[occurrenceDate] ?? {}) };
+    if (patch.start !== undefined) o.start = patch.start;
+    if (patch.end !== undefined) o.end = patch.end;
+    if ((o.end ?? 0) && (o.start ?? 0) && o.end! <= o.start!) return null;
+    b.update('events', id, { overrides: { ...ev.overrides, [occurrenceDate]: o } });
+    return b.build();
+  }
+  const next: Partial<CalEvent> = {};
+  if (patch.title !== undefined) {
+    const t = cleanTitle(patch.title);
+    if (t) next.title = t;
+  }
+  if (patch.notes !== undefined) next.notes = patch.notes;
+  if (patch.start !== undefined) next.start = patch.start;
+  if (patch.end !== undefined) next.end = patch.end;
+  if (patch.repeat !== undefined) next.repeat = normalizeRepeat(patch.repeat);
+  const start = next.start ?? ev.start;
+  const end = next.end ?? ev.end;
+  if (end <= start) return null;
+  b.update('events', id, next);
+  return b.build();
+}
+
+/** ‘+15분’·‘+30분’: 진행 중이거나 지난 약속도 종료 시각을 늘린다. 반복 약속은 그 회차만. */
+export function extendEvent(db: Db, id: string, occurrence: { date: ISODate; start: Millis; end: Millis }, minutes: number, now: Millis): Tx | null {
+  const ev = db.events[id];
+  if (!ev) return null;
+  const end = occurrence.end + minutes * MINUTE;
+  if (ev.repeat) return updateEvent(db, id, { start: occurrence.start, end }, 'once', occurrence.date, now);
+  return updateEvent(db, id, { end }, 'all', null, now);
+}
+
+/** 약속 삭제. 반복 약속의 ‘이번만’은 그 회차를 취소한다. 직후 실행 취소로 되돌린다. */
+export function deleteEvent(db: Db, id: string, scope: 'all' | 'once', occurrenceDate: ISODate | null, now: Millis): Tx | null {
+  const ev = db.events[id];
+  if (!ev) return null;
+  const b = new TxBuilder(db, now);
+  if (scope === 'once' && ev.repeat && occurrenceDate) {
+    b.update('events', id, { overrides: { ...ev.overrides, [occurrenceDate]: { cancelled: true } } });
+  } else {
+    b.remove('events', id);
+  }
+  return b.build();
+}
+
+// ───────── 계획 시간 설정 ─────────
+
+export type PlanningPatch = Partial<Pick<Settings, 'timeZone' | 'dayStart' | 'dayEnd' | 'workDays'>>;
+
+function validTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 계획 시간대·계획 가능 시간·요일 (동기화 대상, 명세 6.2). 잘못된 값이면 바꾸지 않는다. */
+export function updatePlanning(db: Db, patch: PlanningPatch, now: Millis): Tx | null {
+  const next: Settings = { ...db.settings, ...patch };
+  const hm = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!hm.test(next.dayStart) || !hm.test(next.dayEnd) || next.dayEnd <= next.dayStart) return null;
+  if (!validTimeZone(next.timeZone)) return null;
+  const days = [...new Set(next.workDays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort();
+  if (days.length === 0) return null;
+  next.workDays = days;
+  const s = db.settings;
+  if (next.timeZone === s.timeZone && next.dayStart === s.dayStart && next.dayEnd === s.dayEnd && JSON.stringify(days) === JSON.stringify(s.workDays)) return null;
+  const b = new TxBuilder(db, now);
+  b.setSettings(next);
+  return b.build();
 }

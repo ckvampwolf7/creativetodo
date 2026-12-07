@@ -3,8 +3,8 @@ export type ISODate = string;
 /** 1970-01-01 UTC 기준 밀리초 */
 export type Millis = number;
 
-export type EntityName = 'tasks' | 'projects' | 'areas' | 'sections';
-export const ENTITY_NAMES: EntityName[] = ['tasks', 'projects', 'areas', 'sections'];
+export type EntityName = 'tasks' | 'projects' | 'areas' | 'sections' | 'timeBlocks' | 'events';
+export const ENTITY_NAMES: EntityName[] = ['tasks', 'projects', 'areas', 'sections', 'timeBlocks', 'events'];
 
 /** 모든 레코드가 공유하는 동기화용 메타데이터 (명세 4장 '분류') */
 export interface RecordMeta {
@@ -74,13 +74,47 @@ export interface Section extends RecordMeta {
   order: number;
 }
 
-export type AnyRecord = Task | Project | Area | Section;
+/** 시간 블록. 작업당 최대 하나이므로 ID 는 작업 ID 와 같다. 시작과 종료는 계획 시간대의 같은 날짜에 둔다. */
+export interface TimeBlock extends RecordMeta {
+  taskId: string;
+  start: Millis;
+  end: Millis;
+  locked: boolean;
+}
+
+/** 반복 약속의 특정 날짜 변경·취소 (키는 원래 발생 날짜) */
+export interface EventOverride {
+  start?: Millis;
+  end?: Millis;
+  cancelled?: boolean;
+}
+
+export interface EventRepeat {
+  /** 1=월 … 7=일 */
+  weekdays: number[];
+  /** 마지막 날짜 (포함). null 이면 끝없음 */
+  until: ISODate | null;
+}
+
+/** 고정 약속. 반복이면 start/end 의 계획 시간대 벽시계 시각을 매주 해당 요일에 적용한다. */
+export interface CalEvent extends RecordMeta {
+  title: string;
+  notes: string;
+  start: Millis;
+  end: Millis;
+  repeat: EventRepeat | null;
+  overrides: Record<ISODate, EventOverride>;
+}
+
+export type AnyRecord = Task | Project | Area | Section | TimeBlock | CalEvent;
 
 export interface EntityMap {
   tasks: Task;
   projects: Project;
   areas: Area;
   sections: Section;
+  timeBlocks: TimeBlock;
+  events: CalEvent;
 }
 
 /** 영구 삭제한 항목의 흔적 (동기화용) */
@@ -107,6 +141,8 @@ export interface Db {
   projects: Record<string, Project>;
   areas: Record<string, Area>;
   sections: Record<string, Section>;
+  timeBlocks: Record<string, TimeBlock>;
+  events: Record<string, CalEvent>;
   tombstones: Record<string, Tombstone>;
   settings: Settings;
 }

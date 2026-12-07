@@ -9,7 +9,9 @@ export function siblingIds(db: Db, route: Route, today: ISODate, task: Task): st
     case 'inbox':
       return ids(V.inboxTasks(db));
     case 'today':
-      return V.todayEntries(db, today).map((e) => e.task.id);
+      return V.untimedEntries(db, today, today).map((e) => e.task.id);
+    case 'day':
+      return V.untimedEntries(db, route.date, today).map((e) => e.task.id);
     case 'anytime':
       return ids(V.anytimeTasks(db, today));
     case 'someday':

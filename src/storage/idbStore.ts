@@ -8,7 +8,7 @@ import type { Store } from './Store';
 import { changesOf } from './Store';
 
 const DB_NAME = 'creativetodo';
-const IDB_VERSION = 1;
+const IDB_VERSION = 2;
 const STORES = [...ENTITY_NAMES, 'tombstones', 'meta', 'changes'] as const;
 
 /** 웹: IndexedDB */
@@ -23,15 +23,26 @@ export class IdbStore implements Store {
       this.dbp = openDB(this.name, IDB_VERSION, {
         upgrade(db, oldVersion) {
           if (oldVersion < 1) {
-            for (const e of ENTITY_NAMES) db.createObjectStore(e, { keyPath: 'id' });
+            for (const e of ['tasks', 'projects', 'areas', 'sections']) db.createObjectStore(e, { keyPath: 'id' });
             db.createObjectStore('tombstones', { keyPath: 'id' });
             db.createObjectStore('meta');
             db.createObjectStore('changes', { keyPath: 'seq', autoIncrement: true });
           }
-          // IndexedDB 구조가 바뀌면 여기에 `if (oldVersion < 2) {...}` 를 추가한다.
+          if (oldVersion < 2) {
+            db.createObjectStore('timeBlocks', { keyPath: 'id' });
+            db.createObjectStore('events', { keyPath: 'id' });
+          }
+          // IndexedDB 구조가 바뀌면 여기에 `if (oldVersion < 3) {...}` 를 추가한다.
         },
-        blocking() {
+        blocking: () => {
           // 다른 탭이 새 버전을 열려고 하면 연결을 닫아 업그레이드를 막지 않는다.
+          // 이 탭은 이전 코드이므로 새로고침해 새 버전으로 다시 연다.
+          void this.dbp?.then((db) => db.close());
+          this.dbp = null;
+          if (typeof window !== 'undefined') window.location.reload();
+        },
+        blocked() {
+          console.warn('IndexedDB upgrade is waiting for another tab to close');
         },
       });
     }

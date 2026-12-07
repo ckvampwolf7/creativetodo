@@ -15,7 +15,7 @@ export function defaultSettings(now: Millis = 0, timeZone = deviceTimeZone()): S
 }
 
 export function emptyDb(timeZone?: string): Db {
-  return { tasks: {}, projects: {}, areas: {}, sections: {}, tombstones: {}, settings: defaultSettings(0, timeZone) };
+  return { tasks: {}, projects: {}, areas: {}, sections: {}, timeBlocks: {}, events: {}, tombstones: {}, settings: defaultSettings(0, timeZone) };
 }
 
 /** 변경 시각과 버전을 올린 사본 */
@@ -103,6 +103,8 @@ export function applyTx(db: Db, tx: Tx): Db {
     projects: db.projects,
     areas: db.areas,
     sections: db.sections,
+    timeBlocks: db.timeBlocks,
+    events: db.events,
     tombstones: db.tombstones,
     settings: tx.settings ?? db.settings,
   };

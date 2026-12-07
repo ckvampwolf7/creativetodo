@@ -54,7 +54,8 @@ export class SqliteStore implements Store {
   async load(): Promise<Db> {
     const db = await this.open();
     const out = emptyDb();
-    const raw: Record<string, unknown[]> = { tasks: [], projects: [], areas: [], sections: [], tombstones: [] };
+    const raw: Record<string, unknown[]> = { tombstones: [] };
+    for (const e of ENTITY_NAMES) raw[e] = [];
     const rows = (await db.query('SELECT entity, data FROM records')).values ?? [];
     for (const row of rows) {
       const list = raw[row.entity as EntityName];
