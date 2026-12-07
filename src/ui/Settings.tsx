@@ -10,22 +10,22 @@ import { ChoiceDialog } from './Dialog';
 import type { ViewProps } from './Views';
 import { IconMenu } from './icons';
 import { NotifySettings, PlanningSettings } from './SettingsSchedule';
+import { SyncSettings } from './SyncSettings';
+import { restoreTx } from '../sync/model';
 
 declare const __APP_VERSION__: string;
 
 export function SettingsView({ go, narrow }: ViewProps) {
-  const { db, store, replaceAll, toast } = useApp();
+  const { db, replaceAll, toast, run, sync } = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Extract<ParseResult, { ok: true }> | null>(null);
   const [error, setError] = useState(false);
   const [persisted, setPersisted] = useState<boolean | null>(null);
-  const [pendingCount, setPendingCount] = useState(0);
   const native = Capacitor.isNativePlatform();
 
   useEffect(() => {
     void isPersisted().then(setPersisted);
-    void store.pendingChangeCount().then(setPendingCount);
-  }, [store, db]);
+  }, []);
 
   const doExport = async () => {
     const now = Date.now();
@@ -50,7 +50,9 @@ export function SettingsView({ go, narrow }: ViewProps) {
     const now = Date.now();
     // 현재 데이터를 백업 파일로 먼저 저장한 뒤 전체를 교체한다.
     await saveTextFile(backupFileName(now, `${APP_NAME}-before-restore`), JSON.stringify(exportBackup(db, now), null, 2), 'safety');
-    await replaceAll(pending.db);
+    // 동기화 중이면 전체 교체 대신 변경으로 복원해 다른 기기에도 보낸다 (명세 6.1)
+    if (sync.enabled) run((d, at) => restoreTx(d, pending.db, at));
+    else await replaceAll(pending.db);
     setPending(null);
     toast(t('toast.restoredBackup'));
   };
@@ -68,6 +70,7 @@ export function SettingsView({ go, narrow }: ViewProps) {
         </div>
       </header>
 
+      <SyncSettings />
       <PlanningSettings />
       <NotifySettings />
 
@@ -102,14 +105,14 @@ export function SettingsView({ go, narrow }: ViewProps) {
             )}
           </p>
         )}
-        <p className="settings-text">{t('settings.pending', { n: pendingCount })}</p>
         <p className="settings-text settings-text--quiet">{t('settings.version', { v: __APP_VERSION__ })}</p>
       </div>
 
       <ChoiceDialog
         open={!!pending}
         title={t('settings.import')}
-        message={pending ? t('settings.importConfirm', pending.counts) : ''}
+        message={pending ? t('settings.importConfirm', pending.counts) + (sync.enabled ? `
+${t('sync.restoreWarn')}` : '') : ''}
         onClose={() => setPending(null)}
         cancelLabel={t('confirm.cancel')}
         choices={[{ label: t('settings.importDo'), danger: true, onSelect: () => void doRestore() }]}

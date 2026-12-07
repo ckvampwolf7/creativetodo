@@ -1318,6 +1318,7 @@ button {
 .dialog__msg {
   margin: 0 0 14px;
   color: var(--muted);
+  white-space: pre-line;
 }
 
 .dialog--quickadd .add-input {
@@ -2213,4 +2214,129 @@ button.sched-card:hover {
 
 .notice .toast__close {
   color: var(--muted);
+}
+
+/* ───────── 동기화 (명세 6) ───────── */
+
+.auth-form {
+  display: grid;
+  gap: 10px;
+  max-width: 360px;
+}
+
+.auth-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.auth-form__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.link-btn {
+  border: 0;
+  padding: 6px 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sync-phase {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.sync-phase--error {
+  color: var(--brick);
+}
+
+/* 충돌 사본 */
+.conflicts {
+  margin: 8px 0 4px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--brick);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--paper);
+}
+
+.conflicts__title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink-strong);
+}
+
+.conflicts__hint {
+  margin: 2px 0 6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.conflict {
+  border-top: 1px dashed var(--line);
+  padding: 6px 0;
+}
+
+.conflict__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.conflict__compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+@media (max-width: 759px) {
+  .conflict__compare {
+    grid-template-columns: 1fr;
+  }
+}
+
+.conflict__pane {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.conflict__label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+
+.conflict__pane del,
+.conflict__pane ins {
+  text-decoration: none;
+  border-radius: 3px;
+}
+
+/* 계정 삭제 웹 페이지 */
+.delete-page {
+  max-width: 440px;
+  margin: 48px auto;
+  padding: 0 20px;
 }

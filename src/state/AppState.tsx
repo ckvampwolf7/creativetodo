@@ -6,6 +6,8 @@ import { purgeTrash } from '../domain/rules';
 import type { Db, Millis, Tx } from '../domain/types';
 import { newId } from '../domain/ids';
 import type { Store } from '../storage';
+import type { SyncPatch } from '../storage/Store';
+import type { SyncEngine, SyncStatus } from '../sync/engine';
 import { requestPersistence } from '../platform/persist';
 import { savesTimedItem } from '../domain/notify';
 import { askPermissionOnce, syncNotices } from '../platform/notifier';
@@ -32,7 +34,14 @@ export interface AppApi {
   retrySave: () => void;
   replaceAll: (db: Db) => Promise<void>;
   now: () => Millis;
+  sync: SyncEngine;
+  syncStatus: SyncStatus;
 }
+
+/** 저장 대기열 한 칸. 기기 변경·다른 기기 변경·전체 교체를 들어온 순서대로 저장한다. */
+type QueueItem =
+  | { kind: 'tx'; tx: Tx | null; patch?: SyncPatch; local: boolean; done?: () => void }
+  | { kind: 'replace'; db: Db; patch?: SyncPatch; done?: () => void };
 
 const Ctx = createContext<AppApi | null>(null);
 
@@ -44,12 +53,13 @@ export function useApp(): AppApi {
 
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('creativetodo') : null;
 
-export function AppProvider({ store, initial, children }: { store: Store; initial: Db; children: ReactNode }) {
+export function AppProvider({ store, initial, sync, children }: { store: Store; initial: Db; sync: SyncEngine; children: ReactNode }) {
   const [db, setDb] = useState<Db>(initial);
   const dbRef = useRef(db);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [saveError, setSaveError] = useState(false);
-  const queue = useRef<Tx[]>([]);
+  const queue = useRef<QueueItem[]>([]);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => sync.getStatus());
   const flushing = useRef(false);
   const persistAsked = useRef(false);
   const now = useCallback(() => Date.now(), []);
@@ -67,12 +77,20 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
     if (flushing.current) return;
     flushing.current = true;
     try {
+      let changed = false;
       while (queue.current.length > 0) {
-        await store.commit(queue.current[0]);
+        const item = queue.current[0];
+        if (item.kind === 'replace') await store.replaceAll(item.db, newId(), Date.now(), item.patch);
+        else await store.commit(item.tx, item.patch);
         queue.current.shift();
+        const p = item.patch;
+        // 동기화 상태만 바뀐 저장(순번·시각)은 다른 탭에 알리지 않는다
+        if (item.kind === 'replace' || item.tx || p?.reset || p?.replicas?.length || p?.outboxAdd?.length) changed = true;
+        if (item.kind === 'tx' && item.local && p?.outboxAdd?.length) sync.afterLocalCommit();
+        item.done?.();
       }
       setSaveError(false);
-      channel?.postMessage('changed');
+      if (changed) channel?.postMessage('changed');
       if (!persistAsked.current) {
         persistAsked.current = true;
         void requestPersistence(false);
@@ -83,7 +101,7 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
     } finally {
       flushing.current = false;
     }
-  }, [store]);
+  }, [store, sync]);
 
   const pushToast = useCallback((t: Omit<Toast, 'id'>) => {
     const id = newId();
@@ -99,14 +117,15 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
       if (!tx || isEmptyTx(tx)) return null;
       const after = applyTx(before, tx);
       setBoth(after);
-      queue.current.push(tx);
+      // 동기화가 켜져 있으면 같은 순간에 보낼 변경으로 바꿔 함께 저장한다
+      queue.current.push({ kind: 'tx', tx, patch: sync.capture(before, after, tx), local: true });
       void flush();
       // 처음으로 시각이 있는 일정을 만들 때 알림 권한을 묻는다 (거절해도 저장은 그대로)
       if (savesTimedItem(tx)) void askPermissionOnce().then(() => syncNotices(dbRef.current, todayRef.current));
       if (opts?.toast) pushToast({ message: opts.toast, undo: opts.undoable === false ? undefined : { before, tx, after: opts.onUndo } });
       return tx;
     },
-    [flush, pushToast, setBoth],
+    [flush, pushToast, setBoth, sync],
   );
 
   const undo = useCallback(
@@ -139,6 +158,32 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
     [store, setBoth],
   );
 
+  // 동기화 엔진이 화면과 저장 대기열을 쓰는 통로
+  useEffect(() => {
+    const enqueue = (item: QueueItem) =>
+      new Promise<void>((resolve) => {
+        queue.current.push({ ...item, done: resolve });
+        void flush();
+      });
+    sync.attach({
+      getDb: () => dbRef.current,
+      commitExternal: (tx, patch) => {
+        if (tx && !isEmptyTx(tx)) setBoth(applyTx(dbRef.current, tx));
+        return enqueue({ kind: 'tx', tx: tx && !isEmptyTx(tx) ? tx : null, patch, local: false });
+      },
+      replaceAll: (next, patch) => {
+        setBoth(next);
+        return enqueue({ kind: 'replace', db: next, patch });
+      },
+      runLocal: (make) => void run(make),
+      notify: (m) => pushToast({ message: tr(m === 'accountDeleted' ? 'sync.accountDeletedElsewhere' : 'sync.signedOutNotice') }),
+    });
+    const off = sync.subscribe(setSyncStatus);
+    setSyncStatus(sync.getStatus());
+    void sync.activate();
+    return off;
+  }, [sync, flush, setBoth, run, pushToast]);
+
   // 날짜가 바뀌면(앱이 꺼져 있었다면 다음에 열 때) 오늘을 다시 계산한다. 이월은 화면에서만 계산한다.
   useEffect(() => {
     const tick = () => setToday(dateIn(dbRef.current.settings.timeZone, Date.now()));
@@ -167,10 +212,14 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
     const onMsg = async () => {
       if (queue.current.length > 0) return;
       setBoth(await store.load());
+      // 다른 탭이 쌓은 변경·로그인 상태를 읽고, 서버와 통신하는 탭이면 보낸다
+      if (queue.current.length > 0) return;
+      await sync.reload();
+      sync.kick();
     };
     channel.addEventListener('message', onMsg);
     return () => channel.removeEventListener('message', onMsg);
-  }, [store, setBoth]);
+  }, [store, setBoth, sync]);
 
   const api = useMemo<AppApi>(
     () => ({
@@ -186,8 +235,10 @@ export function AppProvider({ store, initial, children }: { store: Store; initia
       retrySave: () => void flush(),
       replaceAll,
       now,
+      sync,
+      syncStatus,
     }),
-    [db, today, store, run, undo, pushToast, toasts, saveError, flush, replaceAll, now],
+    [db, today, store, run, undo, pushToast, toasts, saveError, flush, replaceAll, now, sync, syncStatus],
   );
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;

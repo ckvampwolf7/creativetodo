@@ -13,3 +13,6 @@ android/local.properties
 *.keystore
 keystore.properties
 *.tsbuildinfo
+
+# 동기화 실서버 시험용 계정 (커밋하지 않는다)
+supabase/tests/test-accounts.local.json

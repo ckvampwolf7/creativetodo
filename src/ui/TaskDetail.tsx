@@ -6,6 +6,7 @@ import { t } from '../i18n';
 import { useApp } from '../state/AppState';
 import type { Route } from '../state/route';
 import { Checklist } from './Checklist';
+import { ConflictCopies } from './ConflictCopies';
 import { useAutosave } from './useAutosave';
 import { IconClose, IconDown, IconUp } from './icons';
 import { TaskTime } from './TaskTime';
@@ -112,6 +113,7 @@ export function TaskDetail({ task, route, onClose, go }: Props) {
         <span className="field__label">{t('detail.notes')}</span>
         <textarea id="detail-notes" className="detail__notes" rows={5} value={notes.value} onChange={(e) => notes.set(e.target.value)} onBlur={notes.flush} />
       </label>
+      <ConflictCopies entity="tasks" id={task.id} current={notes.value} copies={task.conflicts} beforeChange={notes.flush} onUse={notes.reset} />
 
       <Checklist task={task} />
 

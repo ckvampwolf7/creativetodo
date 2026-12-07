@@ -19,6 +19,18 @@ export interface RecordMeta {
 
 export type TaskStatus = 'inbox' | 'active' | 'someday';
 
+/**
+ * 충돌 사본 (명세 6.3): 두 기기에서 같은 메모·문서를 동시에 고쳤을 때 밀려난 글.
+ * 동기화가 계산해 채우는 값이며, 사용자가 지우거나 이 글로 바꿀 수 있다.
+ */
+export interface ConflictCopy {
+  /** 밀려난 글의 동기화 시각 */
+  c: string;
+  text: string;
+  /** 밀려난 글을 쓴 시각 */
+  at: Millis;
+}
+
 export interface ChecklistItem {
   id: string;
   title: string;
@@ -47,6 +59,8 @@ export interface Task extends RecordMeta {
   deletedAt: Millis | null;
   /** 프로젝트 삭제와 함께 휴지통에 들어갔으면 그 프로젝트 ID. 함께 복원하기 위해 쓴다. */
   deletedWithProjectId: string | null;
+  /** 메모의 충돌 사본 (동기화) */
+  conflicts?: ConflictCopy[];
 }
 
 export type ProjectFeature = 'doc' | 'board' | 'assignees';
@@ -61,6 +75,8 @@ export interface Project extends RecordMeta {
   order: number;
   completedAt: Millis | null;
   deletedAt: Millis | null;
+  /** 문서의 충돌 사본 (동기화) */
+  conflicts?: ConflictCopy[];
 }
 
 export interface Area extends RecordMeta {
@@ -104,6 +120,8 @@ export interface CalEvent extends RecordMeta {
   end: Millis;
   repeat: EventRepeat | null;
   overrides: Record<ISODate, EventOverride>;
+  /** 메모의 충돌 사본 (동기화) */
+  conflicts?: ConflictCopy[];
 }
 
 export type AnyRecord = Task | Project | Area | Section | TimeBlock | CalEvent;

@@ -788,3 +788,17 @@ export function updatePlanning(db: Db, patch: PlanningPatch, now: Millis): Tx | 
   b.setSettings(next);
   return b.build();
 }
+
+// ───────── 충돌 사본 (명세 6.3) ─────────
+
+/** 충돌 사본을 지우거나(useCopy=false) 그 글로 바꾼다(useCopy=true). 바꿔도 지금 글은 사본으로 남지 않는다. */
+export function resolveConflict(db: Db, entity: 'tasks' | 'projects' | 'events', id: string, c: string, useCopy: boolean, now: Millis): Tx | null {
+  const rec = db[entity][id] as Task | Project | CalEvent | undefined;
+  const copy = rec?.conflicts?.find((x) => x.c === c);
+  if (!rec || !copy) return null;
+  const rest = rec.conflicts!.filter((x) => x.c !== c);
+  const field = entity === 'projects' ? 'doc' : 'notes';
+  const b = new TxBuilder(db, now);
+  b.update(entity, id, { conflicts: rest.length ? rest : undefined, ...(useCopy ? { [field]: copy.text } : {}) } as never);
+  return b.build();
+}

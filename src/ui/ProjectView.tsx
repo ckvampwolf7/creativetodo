@@ -24,6 +24,7 @@ import { relDate } from './format';
 import { IconDown, IconFlag, IconMenu, IconNext, IconPlus, IconPrev, IconProject, IconUp } from './icons';
 import { InlineName } from './InlineName';
 import { Markdown } from './Markdown';
+import { ConflictCopies } from './ConflictCopies';
 import { TaskList } from './TaskRow';
 import { useAutosave } from './useAutosave';
 import { Empty, Header, useAdd, type ViewProps } from './Views';
@@ -365,6 +366,7 @@ function ProjectDoc({ project, onHide }: { project: Project; onHide: () => void 
       ) : (
         <p className="doc__empty">{t('doc.empty')}</p>
       )}
+      <ConflictCopies entity="projects" id={project.id} current={doc.value} copies={project.conflicts} beforeChange={doc.flush} onUse={doc.reset} />
     </section>
   );
 }

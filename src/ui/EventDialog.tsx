@@ -9,6 +9,7 @@ import { t, type MessageKey } from '../i18n';
 import { useApp } from '../state/AppState';
 import { Dialog } from './Dialog';
 import { fullDate } from './format';
+import { ConflictCopies } from './ConflictCopies';
 
 export type EventDialogTarget = { mode: 'new'; date: ISODate } | { mode: 'edit'; eventId: string; date: ISODate };
 
@@ -183,6 +184,7 @@ function EventForm({ target, onClose }: { target: EventDialogTarget; onClose: ()
             <span className="field__label">{t('event.notes')}</span>
             <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
+          {ev && <ConflictCopies entity="events" id={ev.id} current={notes} copies={ev.conflicts} onUse={setNotes} />}
         </>
       )}
 
