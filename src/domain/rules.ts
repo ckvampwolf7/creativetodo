@@ -1,0 +1,404 @@
+/**
+ * 상태 규칙 (명세 4장). 모든 함수는 순수 함수이며 현재 Db 와 현재 시각을 받아 트랜잭션을 돌려준다.
+ * 화면 코드는 여기서 만든 트랜잭션을 저장 계층에 넘기기만 한다.
+ */
+import { TxBuilder } from './db';
+import { newId } from './ids';
+import type { Area, Db, ISODate, Millis, Project, ProjectFeature, Section, Task, Tx } from './types';
+
+export type AddTarget =
+  | { kind: 'inbox' }
+  | { kind: 'today'; today: ISODate }
+  | { kind: 'project'; projectId: string; sectionId?: string | null }
+  | { kind: 'area'; areaId: string }
+  | { kind: 'anytime' }
+  | { kind: 'someday' };
+
+function nextOrder(items: { order: number }[]): number {
+  let max = 0;
+  for (const i of items) if (i.order > max) max = i.order;
+  return max + 1;
+}
+
+export function newTask(now: Millis, fields: Partial<Task> = {}): Task {
+  return {
+    id: newId(),
+    createdAt: now,
+    updatedAt: now,
+    rev: 1,
+    title: '',
+    notes: '',
+    status: 'inbox',
+    areaId: null,
+    projectId: null,
+    sectionId: null,
+    assignee: null,
+    doDate: null,
+    deadline: null,
+    durationMin: null,
+    checklist: [],
+    order: 0,
+    inProgressAt: null,
+    completedAt: null,
+    deletedAt: null,
+    deletedWithProjectId: null,
+    ...fields,
+  };
+}
+
+export function cleanTitle(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
+/** 빠른 추가. 빈 제목이면 null */
+export function addTask(db: Db, rawTitle: string, target: AddTarget, now: Millis, notes = ''): { tx: Tx; task: Task } | null {
+  const title = cleanTitle(rawTitle);
+  if (!title) return null;
+  const b = new TxBuilder(db, now);
+  const fields: Partial<Task> = { title, notes, order: nextOrder(Object.values(db.tasks)) };
+  switch (target.kind) {
+    case 'inbox':
+      fields.status = 'inbox';
+      break;
+    case 'today':
+      fields.status = 'active';
+      fields.doDate = target.today;
+      break;
+    case 'anytime':
+      fields.status = 'active';
+      break;
+    case 'someday':
+      fields.status = 'someday';
+      break;
+    case 'project': {
+      const p = db.projects[target.projectId];
+      if (!p || p.deletedAt) return null;
+      fields.status = 'active';
+      fields.projectId = p.id;
+      fields.sectionId = target.sectionId && db.sections[target.sectionId]?.projectId === p.id ? target.sectionId : null;
+      break;
+    }
+    case 'area':
+      if (!db.areas[target.areaId]) return null;
+      fields.status = 'active';
+      fields.areaId = target.areaId;
+      break;
+  }
+  const task = b.create('tasks', newTask(now, fields));
+  return { tx: b.build(), task };
+}
+
+export type TaskPatch = Partial<
+  Pick<Task, 'title' | 'notes' | 'areaId' | 'projectId' | 'sectionId' | 'assignee' | 'doDate' | 'deadline' | 'durationMin' | 'checklist' | 'order'>
+>;
+
+/**
+ * 작업 수정. 분류 규칙을 함께 적용한다.
+ * - 수신함 항목에 실행일·프로젝트·영역을 지정하면 active
+ * - 언젠가 항목에 실행일을 지정하면 active
+ * - 프로젝트에 속하면 영역 ID 를 두지 않는다
+ * - 다른 프로젝트로 옮기면 섹션만 해제한다
+ */
+export function updateTask(db: Db, id: string, patch: TaskPatch, now: Millis): Tx | null {
+  const cur = db.tasks[id];
+  if (!cur) return null;
+  const next: Partial<Task> = { ...patch };
+  if (next.title !== undefined) {
+    const t = cleanTitle(next.title);
+    if (!t) delete next.title;
+    else next.title = t;
+  }
+  if (next.projectId !== undefined && next.projectId !== cur.projectId) {
+    if (next.projectId && (!db.projects[next.projectId] || db.projects[next.projectId].deletedAt)) return null;
+    if (next.sectionId === undefined) next.sectionId = null;
+  }
+  const projectId = next.projectId !== undefined ? next.projectId : cur.projectId;
+  if (projectId) next.areaId = null;
+  if (next.sectionId) {
+    const s = db.sections[next.sectionId];
+    if (!s || s.projectId !== projectId) next.sectionId = null;
+  }
+  if (next.areaId && !db.areas[next.areaId]) next.areaId = null;
+
+  const doDate = next.doDate !== undefined ? next.doDate : cur.doDate;
+  if (cur.status === 'inbox') {
+    const classified =
+      (next.doDate !== undefined && !!next.doDate) ||
+      (next.projectId !== undefined && !!next.projectId) ||
+      (next.areaId !== undefined && !!next.areaId);
+    if (classified) next.status = 'active';
+  } else if (cur.status === 'someday' && next.doDate !== undefined && doDate) {
+    next.status = 'active';
+  }
+  if (next.durationMin !== undefined && next.durationMin !== null) {
+    next.durationMin = Math.max(1, Math.round(next.durationMin));
+  }
+  const b = new TxBuilder(db, now);
+  b.update('tasks', id, next);
+  return b.build();
+}
+
+/** ‘언제든지로 보내기’ — 프로젝트나 날짜 없이 분류를 끝낸다 */
+export function sendToAnytime(db: Db, id: string, now: Millis): Tx | null {
+  const cur = db.tasks[id];
+  if (!cur) return null;
+  const b = new TxBuilder(db, now);
+  b.update('tasks', id, { status: 'active' });
+  return b.build();
+}
+
+/** 언젠가로 보류. 실행일(과 시간 블록)과 진행 중 표시를 해제하고 마감일은 보존한다. */
+export function sendToSomeday(db: Db, id: string, now: Millis): Tx | null {
+  const cur = db.tasks[id];
+  if (!cur) return null;
+  const b = new TxBuilder(db, now);
+  b.update('tasks', id, { status: 'someday', doDate: null, inProgressAt: null });
+  return b.build();
+}
+
+export function completeTask(db: Db, id: string, now: Millis): Tx | null {
+  const cur = db.tasks[id];
+  if (!cur || cur.completedAt) return null;
+  const b = new TxBuilder(db, now);
+  b.update('tasks', id, { completedAt: now, inProgressAt: null });
+  return b.build();
+}
+
+/** 다시 열기. ID·날짜·프로젝트는 그대로이며, 완료된 프로젝트의 작업이면 프로젝트도 다시 연다. */
+export function reopenTask(db: Db, id: string, now: Millis): Tx | null {
+  const cur = db.tasks[id];
+  if (!cur || !cur.completedAt) return null;
+  const b = new TxBuilder(db, now);
+  b.update('tasks', id, { completedAt: null });
+  if (cur.projectId) {
+    const p = db.projects[cur.projectId];
+    if (p?.completedAt) b.update('projects', p.id, { completedAt: null });
+  }
+  return b.build();
+}
+
+export function deleteTask(db: Db, id: string, now: Millis): Tx | null {
+  const cur = db.tasks[id];
+  if (!cur || cur.deletedAt) return null;
+  const b = new TxBuilder(db, now);
+  b.update('tasks', id, { deletedAt: now, inProgressAt: null, deletedWithProjectId: null });
+  return b.build();
+}
+
+/** 휴지통에서 복원. 프로젝트가 사라졌으면 수신함으로 보낸다. */
+export function restoreTask(db: Db, id: string, now: Millis): Tx | null {
+  const cur = db.tasks[id];
+  if (!cur || !cur.deletedAt) return null;
+  const b = new TxBuilder(db, now);
+  const patch: Partial<Task> = { deletedAt: null, deletedWithProjectId: null };
+  if (cur.projectId) {
+    const p = db.projects[cur.projectId];
+    if (!p || p.deletedAt) Object.assign(patch, { projectId: null, sectionId: null, status: 'inbox' as const });
+  }
+  if (cur.areaId && !db.areas[cur.areaId]) patch.areaId = null;
+  b.update('tasks', id, patch);
+  return b.build();
+}
+
+/** 드래그 없이 순서 바꾸기: 보이는 목록 안에서 위/아래 항목과 자리를 바꾼다 */
+export function moveInList(db: Db, orderedIds: string[], id: string, dir: -1 | 1, now: Millis): Tx | null {
+  const i = orderedIds.indexOf(id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= orderedIds.length) return null;
+  const ids = [...orderedIds];
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  const b = new TxBuilder(db, now);
+  // 목록에 보이는 항목들의 기존 order 값을 정렬해 새 순서에 다시 배분한다.
+  const orders = orderedIds.map((x) => db.tasks[x]?.order ?? 0).sort((a, c) => a - c);
+  for (let k = 1; k < orders.length; k++) if (orders[k] <= orders[k - 1]) orders[k] = orders[k - 1] + 1;
+  ids.forEach((x, k) => b.update('tasks', x, { order: orders[k] }));
+  return b.build();
+}
+
+// ───────── 프로젝트 ─────────
+
+export function addProject(db: Db, rawName: string, areaId: string | null, now: Millis): { tx: Tx; project: Project } | null {
+  const name = cleanTitle(rawName);
+  if (!name) return null;
+  const b = new TxBuilder(db, now);
+  const project = b.create('projects', {
+    id: newId(),
+    createdAt: now,
+    updatedAt: now,
+    rev: 1,
+    name,
+    areaId: areaId && db.areas[areaId] ? areaId : null,
+    doc: '',
+    deadline: null,
+    features: [],
+    order: nextOrder(Object.values(db.projects)),
+    completedAt: null,
+    deletedAt: null,
+  });
+  return { tx: b.build(), project };
+}
+
+export type ProjectPatch = Partial<Pick<Project, 'name' | 'areaId' | 'doc' | 'deadline' | 'order'>>;
+
+export function updateProject(db: Db, id: string, patch: ProjectPatch, now: Millis): Tx | null {
+  if (!db.projects[id]) return null;
+  const next = { ...patch };
+  if (next.name !== undefined) {
+    const n = cleanTitle(next.name);
+    if (!n) delete next.name;
+    else next.name = n;
+  }
+  if (next.areaId && !db.areas[next.areaId]) next.areaId = null;
+  const b = new TxBuilder(db, now);
+  b.update('projects', id, next);
+  return b.build();
+}
+
+export function setProjectFeature(db: Db, id: string, feature: ProjectFeature, on: boolean, now: Millis): Tx | null {
+  const p = db.projects[id];
+  if (!p) return null;
+  const set = new Set(p.features);
+  if (on) set.add(feature);
+  else set.delete(feature);
+  const order: ProjectFeature[] = ['doc', 'board', 'assignees'];
+  const b = new TxBuilder(db, now);
+  b.update('projects', id, { features: order.filter((f) => set.has(f)) });
+  return b.build();
+}
+
+export function openTasksOfProject(db: Db, projectId: string): Task[] {
+  return Object.values(db.tasks).filter((t) => t.projectId === projectId && !t.deletedAt && !t.completedAt);
+}
+
+export type CompleteProjectMode = 'completeAll' | 'detach';
+
+/**
+ * 프로젝트 완료. 미완료 작업이 남아 있으면 mode 가 필요하다.
+ * - completeAll: 남은 작업도 완료
+ * - detach: 작업을 프로젝트에서 빼기 (날짜와 영역 유지)
+ */
+export function completeProject(db: Db, id: string, now: Millis, mode?: CompleteProjectMode): Tx | null {
+  const p = db.projects[id];
+  if (!p || p.completedAt || p.deletedAt) return null;
+  const open = openTasksOfProject(db, id);
+  if (open.length > 0 && !mode) return null;
+  const b = new TxBuilder(db, now);
+  for (const t of open) {
+    if (mode === 'completeAll') b.update('tasks', t.id, { completedAt: now, inProgressAt: null });
+    else b.update('tasks', t.id, { projectId: null, sectionId: null, areaId: p.areaId, status: t.status === 'inbox' ? 'active' : t.status });
+  }
+  b.update('projects', id, { completedAt: now });
+  return b.build();
+}
+
+export function reopenProject(db: Db, id: string, now: Millis): Tx | null {
+  const p = db.projects[id];
+  if (!p || !p.completedAt) return null;
+  const b = new TxBuilder(db, now);
+  b.update('projects', id, { completedAt: null });
+  return b.build();
+}
+
+/** 프로젝트 삭제: 속한 작업도 함께 휴지통으로 */
+export function deleteProject(db: Db, id: string, now: Millis): Tx | null {
+  const p = db.projects[id];
+  if (!p || p.deletedAt) return null;
+  const b = new TxBuilder(db, now);
+  for (const t of Object.values(db.tasks)) {
+    if (t.projectId === id && !t.deletedAt) b.update('tasks', t.id, { deletedAt: now, inProgressAt: null, deletedWithProjectId: id });
+  }
+  b.update('projects', id, { deletedAt: now });
+  return b.build();
+}
+
+/** 프로젝트 복원: 함께 삭제된 작업도 함께 복원 */
+export function restoreProject(db: Db, id: string, now: Millis): Tx | null {
+  const p = db.projects[id];
+  if (!p || !p.deletedAt) return null;
+  const b = new TxBuilder(db, now);
+  b.update('projects', id, { deletedAt: null, areaId: p.areaId && db.areas[p.areaId] ? p.areaId : null });
+  for (const t of Object.values(db.tasks)) {
+    if (t.deletedWithProjectId === id) b.update('tasks', t.id, { deletedAt: null, deletedWithProjectId: null });
+  }
+  return b.build();
+}
+
+// ───────── 영역 ─────────
+
+export function addArea(db: Db, rawName: string, now: Millis): { tx: Tx; area: Area } | null {
+  const name = cleanTitle(rawName);
+  if (!name) return null;
+  const b = new TxBuilder(db, now);
+  const area = b.create('areas', { id: newId(), createdAt: now, updatedAt: now, rev: 1, name, order: nextOrder(Object.values(db.areas)) });
+  return { tx: b.build(), area };
+}
+
+export function renameArea(db: Db, id: string, rawName: string, now: Millis): Tx | null {
+  const name = cleanTitle(rawName);
+  if (!name || !db.areas[id]) return null;
+  const b = new TxBuilder(db, now);
+  b.update('areas', id, { name });
+  return b.build();
+}
+
+/** 영역 삭제: 속한 프로젝트와 작업은 남고 영역 지정만 해제 */
+export function deleteArea(db: Db, id: string, now: Millis): Tx | null {
+  if (!db.areas[id]) return null;
+  const b = new TxBuilder(db, now);
+  for (const p of Object.values(db.projects)) if (p.areaId === id) b.update('projects', p.id, { areaId: null });
+  for (const t of Object.values(db.tasks)) if (t.areaId === id) b.update('tasks', t.id, { areaId: null });
+  b.remove('areas', id);
+  return b.build();
+}
+
+// ───────── 섹션 ─────────
+
+export function addSection(db: Db, projectId: string, rawName: string, now: Millis): { tx: Tx; section: Section } | null {
+  const name = cleanTitle(rawName);
+  if (!name || !db.projects[projectId]) return null;
+  const b = new TxBuilder(db, now);
+  const siblings = Object.values(db.sections).filter((s) => s.projectId === projectId);
+  const section = b.create('sections', { id: newId(), createdAt: now, updatedAt: now, rev: 1, projectId, name, order: nextOrder(siblings) });
+  return { tx: b.build(), section };
+}
+
+export function renameSection(db: Db, id: string, rawName: string, now: Millis): Tx | null {
+  const name = cleanTitle(rawName);
+  if (!name || !db.sections[id]) return null;
+  const b = new TxBuilder(db, now);
+  b.update('sections', id, { name });
+  return b.build();
+}
+
+/** 섹션 삭제: 작업은 ‘섹션 없음’으로 */
+export function deleteSection(db: Db, id: string, now: Millis): Tx | null {
+  if (!db.sections[id]) return null;
+  const b = new TxBuilder(db, now);
+  for (const t of Object.values(db.tasks)) if (t.sectionId === id) b.update('tasks', t.id, { sectionId: null });
+  b.remove('sections', id);
+  return b.build();
+}
+
+// ───────── 휴지통 ─────────
+
+/** 30일이 지난 휴지통 항목을 영구 삭제하고 ID 와 삭제 시각만 남긴다 */
+export function purgeTrash(db: Db, now: Millis, retentionDays: number): Tx | null {
+  const limit = now - retentionDays * 86_400_000;
+  const b = new TxBuilder(db, now);
+  let any = false;
+  for (const p of Object.values(db.projects)) {
+    if (p.deletedAt && p.deletedAt <= limit) {
+      for (const t of Object.values(db.tasks)) if (t.deletedWithProjectId === p.id) b.remove('tasks', t.id);
+      for (const s of Object.values(db.sections)) if (s.projectId === p.id) b.remove('sections', s.id);
+      b.remove('projects', p.id);
+      any = true;
+    }
+  }
+  for (const t of Object.values(db.tasks)) {
+    if (t.deletedAt && t.deletedAt <= limit && !t.deletedWithProjectId) {
+      b.remove('tasks', t.id);
+      any = true;
+    }
+  }
+  return any ? b.build() : null;
+}

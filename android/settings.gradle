@@ -1,0 +1,10 @@
+plugins {
+    // Capacitor 플러그인이 요구하는 Java 21 도구를 Gradle 이 자동으로 받는다.
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+include ':app'
+include ':capacitor-cordova-android-plugins'
+project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
+
+apply from: 'capacitor.settings.gradle'

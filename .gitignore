@@ -1,0 +1,15 @@
+node_modules
+dist
+dev-dist
+coverage
+*.log
+.DS_Store
+# Android build output and signing keys
+android/app/build
+android/build
+android/.gradle
+android/local.properties
+*.jks
+*.keystore
+keystore.properties
+*.tsbuildinfo

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱 아이콘 길게 누르기 → 빠른 추가 (수신함에 저장) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_add"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_quick_add_short"
+        android:shortcutLongLabel="@string/shortcut_quick_add_long">
+        <intent
+            android:action="com.nicholas.creativetodo.QUICK_ADD"
+            android:targetPackage="com.nicholas.creativetodo"
+            android:targetClass="com.nicholas.creativetodo.MainActivity" />
+    </shortcut>
+</shortcuts>

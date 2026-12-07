@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- 앱 이름은 src/config/app.ts 와 capacitor.config.ts 에서 함께 바꾼다 -->
+    <string name="app_name">creativetodo</string>
+    <string name="title_activity_main">creativetodo</string>
+    <string name="package_name">com.nicholas.creativetodo</string>
+    <string name="custom_url_scheme">com.nicholas.creativetodo</string>
+    <string name="shortcut_quick_add_short">새 할 일</string>
+    <string name="shortcut_quick_add_long">수신함에 새 할 일 추가</string>
+    <string name="share_label">creativetodo 수신함에 추가</string>
+</resources>
