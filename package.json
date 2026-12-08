@@ -12,6 +12,7 @@
     "android:build": "node scripts/android.mjs assembleDebug",
     "android:install": "node scripts/android.mjs installDebug",
     "android:release": "node scripts/android.mjs bundleRelease",
+    "android:key": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-upload-key.ps1",
     "icons": "node scripts/make-icons.mjs",
     "app-name": "node scripts/sync-app-name.mjs",
     "store-assets": "node scripts/store-assets.mjs",

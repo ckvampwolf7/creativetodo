@@ -35,7 +35,7 @@
 
 ### 2.1 이름과 방침
 - [ ] ‘creativetodo’ 상표와 Play 의 같은 이름 앱 확인 (명세 10장). 바꾸면 `src/config/app.ts` 만 고친다.
-- [ ] `privacy.html` 의 [운영자 이름]·[연락처 이메일] 을 채우고 다시 배포한다. 법률 검토가 필요하면 이때 받는다.
+- [x] `privacy.html` 의 운영자 이름·연락처 이메일을 채웠다 (2026-12-08). 법률 검토가 필요하면 이때 받는다.
 
 ### 2.2 동기화 서버 (Supabase 대시보드, 프로젝트 creativetodo)
 - [ ] **메일 발송 서비스(SMTP) 연결.** 기본 메일은 조직 구성원에게만 보내므로, 이것 없이는 일반 사용자가 가입·비밀번호 재설정을 할 수 없다. Authentication > Emails > SMTP Settings 에 발송 서비스(예: Resend, Amazon SES, SendGrid) 계정의 값을 넣는다.
@@ -44,14 +44,9 @@
 - [ ] 무료 프로젝트는 7일 동안 요청이 없으면 일시 중지되고 자동 백업이 없다. 프로덕션 전에 Pro 전환(정기 백업)을 다시 판단한다 (명세 10장 ‘서버 요금제’).
 
 ### 2.3 업로드 키 (한 번만, 비밀번호는 직접 입력)
-PowerShell 에서 실행하면 keytool 이 비밀번호를 묻는다. 비밀번호와 .jks 파일은 저장소 밖에 보관하고 따로 백업한다.
-
-```powershell
-New-Item -ItemType Directory -Force "$env:USERPROFILE\keys"
-& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$env:USERPROFILE\keys\creativetodo-upload.jks" -alias upload -keyalg RSA -keysize 2048 -validity 10000
-```
-
-그다음 `android/keystore.properties.example` 을 `android/keystore.properties` 로 복사해 경로와 비밀번호를 채운다 (git 에 올라가지 않는다). Play 앱 서명은 기본값(Google 이 앱 서명 키 관리)을 쓴다.
+- [ ] `npm run android:key` 실행. 비밀번호(영문·숫자·기호 6자 이상)를 두 번 입력하면 키 `%USERPROFILE%\keys\creativetodo-upload.jks` 와 설정 파일 `android/keystore.properties`(git 제외)를 함께 만든다. 이미 있으면 덮어쓰지 않는다.
+- [ ] 키 파일과 비밀번호를 저장소 밖(비밀번호 관리자, 다른 드라이브 등)에 따로 백업한다. 잃어버리면 Play Console 에서 업로드 키 재설정을 요청해야 한다.
+- Play 앱 서명은 기본값(Google 이 앱 서명 키 관리)을 쓴다.
 
 ### 2.4 심사 계정
 - [ ] Play 심사자가 동기화를 확인할 테스트 계정이 필요하다 (명세 9장 ‘Play 심사’). 만들 때마다 승인이 필요하므로 Claude 에게 ‘심사 계정을 만들어도 된다’고 알려 주거나 직접 가입한다. 주소·비밀번호는 Play Console > 앱 액세스에만 적는다.
