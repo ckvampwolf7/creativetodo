@@ -1,4 +1,7 @@
-/** 한국어 화면 문구. 다른 언어는 같은 키로 파일을 추가한다. */
+/**
+ * 한국어 화면 문구. 키를 추가하면 en.ts 에도 같은 키를 넣어야 한다 (빠지면 타입 오류).
+ * 영어 복수형은 en.ts 에서 {n|단수|복수} 로 쓴다.
+ */
 export const ko = {
   'nav.inbox': '수신함',
   'nav.today': '오늘',
@@ -208,6 +211,12 @@ export const ko = {
   'settings.notifyDenied': '알림 권한이 꺼져 있어 알림이 울리지 않습니다. 다른 기능은 그대로 쓸 수 있습니다.',
   'settings.notifyAllow': '알림 허용',
   'settings.version': '버전 {v}',
+  'settings.language': '언어 · Language',
+  'settings.languageHint': '이 기기에만 적용됩니다.',
+  'settings.languageAuto': '기기 언어 따르기 ({lang})',
+  'lang.ko': '한국어',
+  'lang.en': 'English',
+  'boot.storageFailed': '저장소를 열 수 없습니다. 앱을 다시 열어 주세요.',
 
 
   'schedule.title': '시간표',
@@ -352,8 +361,6 @@ export const ko = {
   'weekday.5': '금',
   'weekday.6': '토',
   'weekday.7': '일',
-  'date.monthDay': '{m}월 {d}일',
-  'date.full': '{m}월 {d}일 {w}요일',
   'date.tomorrow': '내일',
   'date.yesterday': '어제',
   'sync.title': '동기화',
@@ -446,3 +453,5 @@ export const ko = {
 } as const;
 
 export type MessageKey = keyof typeof ko;
+/** 모든 언어 파일이 만족해야 하는 모양: ko 의 키가 하나도 빠지면 안 된다 */
+export type Messages = Record<MessageKey, string>;

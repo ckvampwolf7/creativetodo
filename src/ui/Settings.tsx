@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { APP_NAME, WEB_URL } from '../config/app';
 import { backupFileName, exportBackup, parseBackup, type ParseResult } from '../domain/backup';
-import { t } from '../i18n';
+import { detectLocale, loadLocalePref, LOCALES, saveLocalePref, t, type LocalePref } from '../i18n';
 import { useApp } from '../state/AppState';
 import { saveTextFile } from '../platform/files';
 import { isPersisted, requestPersistence } from '../platform/persist';
@@ -14,6 +14,34 @@ import { SyncSettings } from './SyncSettings';
 import { restoreTx } from '../sync/model';
 
 declare const __APP_VERSION__: string;
+
+/** 화면 언어. 이 기기에만 저장하고 바로 바꾼다. 언어 이름은 그 언어로 쓴다. */
+function LanguageSettings() {
+  const [pref, setPref] = useState<LocalePref>(loadLocalePref);
+  const choose = (p: LocalePref) => {
+    setPref(p);
+    saveLocalePref(p);
+  };
+  return (
+    <div className="settings-block">
+      <h2 className="group-title" id="settings-language">
+        {t('settings.language')}
+      </h2>
+      <label className="field">
+        <span className="sr-only">{t('settings.language')}</span>
+        <select aria-labelledby="settings-language" value={pref} onChange={(e) => choose(e.target.value as LocalePref)}>
+          <option value="auto">{t('settings.languageAuto', { lang: t(`lang.${detectLocale()}`) })}</option>
+          {LOCALES.map((l) => (
+            <option key={l} value={l} lang={l}>
+              {t(`lang.${l}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="settings-text settings-text--quiet">{t('settings.languageHint')}</p>
+    </div>
+  );
+}
 
 export function SettingsView({ go, narrow }: ViewProps) {
   const { db, replaceAll, toast, run, sync } = useApp();
@@ -70,6 +98,7 @@ export function SettingsView({ go, narrow }: ViewProps) {
         </div>
       </header>
 
+      <LanguageSettings />
       <SyncSettings />
       <PlanningSettings />
       <NotifySettings />

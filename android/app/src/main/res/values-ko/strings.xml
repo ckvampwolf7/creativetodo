@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- 한국어 기기용 문구. 앱 이름은 번역하지 않는다 (values/strings.xml). share_label 은 scripts/sync-app-name.mjs 가 맞춘다. -->
+    <string name="shortcut_quick_add_short">새 할 일</string>
+    <string name="shortcut_quick_add_long">수신함에 새 할 일 추가</string>
+    <string name="share_label">creativetodo 수신함에 추가</string>
+</resources>

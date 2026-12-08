@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { completeTask, convertToProject, deleteTask, moveInList, reopenTask, sendToAnytime, sendToSomeday, setAssignee, updateTask, type TaskPatch } from '../domain/rules';
 import type { Task } from '../domain/types';
 import { activeProjects, assigneesOf, sectionsOf } from '../domain/views';
-import { t } from '../i18n';
+import { getLocale, t } from '../i18n';
 import { useApp } from '../state/AppState';
 import type { Route } from '../state/route';
 import { Checklist } from './Checklist';
@@ -51,7 +51,7 @@ export function TaskDetail({ task, route, onClose, go }: Props) {
 
   const move = (dir: -1 | 1) => run((d, now) => moveInList(d, siblings, task.id, dir, now));
   const showAssignee = !!project?.features.includes('assignees');
-  const knownAssignees = project && showAssignee ? assigneesOf(db, project.id) : [];
+  const knownAssignees = project && showAssignee ? assigneesOf(db, project.id, getLocale()) : [];
 
   // 프로젝트로 전환: 입력 중인 제목·메모를 먼저 저장하고 한 트랜잭션으로 바꾼 뒤 새 프로젝트로 간다.
   // 실행 취소하면 원래 화면과 작업으로 돌아온다.

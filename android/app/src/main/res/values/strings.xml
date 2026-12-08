@@ -1,11 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <!-- 앱 이름은 src/config/app.ts 에서만 바꾼다. 아래 이름들은 scripts/sync-app-name.mjs 가 빌드 전에 맞춘다. -->
-    <string name="app_name">creativetodo</string>
-    <string name="title_activity_main">creativetodo</string>
-    <string name="package_name">com.nicholas.creativetodo</string>
-    <string name="custom_url_scheme">com.nicholas.creativetodo</string>
-    <string name="shortcut_quick_add_short">새 할 일</string>
-    <string name="shortcut_quick_add_long">수신함에 새 할 일 추가</string>
-    <string name="share_label">creativetodo 수신함에 추가</string>
+    <!-- 기본(영어) 문구. 한국어는 values-ko/strings.xml. -->
+    <!-- 앱 이름은 src/config/app.ts 에서만 바꾼다. 아래 이름들과 share_label 은 scripts/sync-app-name.mjs 가 빌드 전에 맞춘다. -->
+    <string name="app_name" translatable="false">creativetodo</string>
+    <string name="title_activity_main" translatable="false">creativetodo</string>
+    <string name="package_name" translatable="false">com.nicholas.creativetodo</string>
+    <string name="custom_url_scheme" translatable="false">com.nicholas.creativetodo</string>
+    <string name="shortcut_quick_add_short">New to-do</string>
+    <string name="shortcut_quick_add_long">Add a new to-do to the Inbox</string>
+    <string name="share_label">Add to creativetodo Inbox</string>
 </resources>

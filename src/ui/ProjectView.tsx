@@ -15,7 +15,7 @@ import {
 } from '../domain/rules';
 import type { Project, ProjectFeature, Task } from '../domain/types';
 import * as V from '../domain/views';
-import { t, type MessageKey } from '../i18n';
+import { getLocale, t, type MessageKey } from '../i18n';
 import { useApp } from '../state/AppState';
 import type { Route } from '../state/route';
 import { AddInput } from './AddInput';
@@ -82,7 +82,7 @@ function ProjectPage({ route, openTask, go, narrow }: ViewProps & { route: Route
   const open = openTasksOfProject(db, p.id).length;
   const board = has('board') && layout === 'board';
   const showAssignee = has('assignees');
-  const names = showAssignee ? V.assigneesOf(db, p.id) : [];
+  const names = showAssignee ? V.assigneesOf(db, p.id, getLocale()) : [];
   const filterOn = showAssignee && who !== '';
   const keep = (x: Task) => !filterOn || (who === NONE ? !x.assignee : x.assignee === who);
   const setLayout = (v: 'list' | 'board') => {

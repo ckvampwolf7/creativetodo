@@ -8,7 +8,7 @@ import { Capacitor } from '@capacitor/core';
 import { DEFAULT_NOTIFY_PREFS, noticeId, planNotices, type Notice, type NotifyPrefs } from '../domain/notify';
 import type { Db, ISODate, Millis } from '../domain/types';
 import { clock, MINUTE } from '../domain/zoned';
-import { t } from '../i18n';
+import { getLocale, t } from '../i18n';
 
 const PREFS_KEY = 'creativetodo.notify.prefs';
 const ASKED_KEY = 'creativetodo.notify.asked';
@@ -84,25 +84,34 @@ function emitAction(a: NoticeAction) {
 
 type LN = (typeof import('@capacitor/local-notifications'))['LocalNotifications'];
 let lnPromise: Promise<LN> | null = null;
+/** 알림 채널 이름·버튼 문구를 마지막으로 등록한 언어 */
+let labelsLocale: string | null = null;
+
+/** 채널 이름(시스템 알림 설정에 보임)과 알림 버튼 문구를 화면 언어로 등록한다. 같은 ID 로 다시 만들면 이름만 바뀐다. */
+async function registerLabels(LN: LN): Promise<void> {
+  if (labelsLocale === getLocale()) return;
+  try {
+    await LN.createChannel({ id: CHANNEL, name: t('notify.channel'), importance: 4, visibility: 1 });
+    await LN.registerActionTypes({
+      types: [
+        {
+          id: BLOCK_ACTIONS,
+          actions: [
+            { id: 'start', title: t('notify.start') },
+            { id: 'reschedule', title: t('notify.reschedule') },
+          ],
+        },
+      ],
+    });
+    labelsLocale = getLocale();
+  } catch (e) {
+    console.warn('notification setup failed', e);
+  }
+}
 
 function plugin(): Promise<LN> {
   lnPromise ??= import('@capacitor/local-notifications').then(async ({ LocalNotifications }) => {
-    try {
-      await LocalNotifications.createChannel({ id: CHANNEL, name: t('notify.channel'), importance: 4, visibility: 1 });
-      await LocalNotifications.registerActionTypes({
-        types: [
-          {
-            id: BLOCK_ACTIONS,
-            actions: [
-              { id: 'start', title: t('notify.start') },
-              { id: 'reschedule', title: t('notify.reschedule') },
-            ],
-          },
-        ],
-      });
-    } catch (e) {
-      console.warn('notification setup failed', e);
-    }
+    await registerLabels(LocalNotifications);
     return LocalNotifications;
   });
   return lnPromise;
@@ -172,11 +181,13 @@ function nativeBody(n: Notice, prefs: NotifyPrefs, tz: string): string {
 async function syncNative(db: Db, today: ISODate): Promise<void> {
   const LN = await plugin();
   if ((await LN.checkPermissions()).display !== 'granted') return;
+  // 화면 언어가 바뀌었으면 채널 이름·버튼도 바꾼다
+  await registerLabels(LN);
   const prefs = loadPrefs();
   const tz = db.settings.timeZone;
   const desired = planNotices(db, Date.now(), today, prefs);
-  // 정확도 설정이 바뀌면 다시 예약되도록 ID 에 포함한다
-  const want = new Map(desired.map((n) => [noticeId(`${n.key}|${prefs.exact ? 'x' : 'i'}|${prefs.eventLeadMin}|${prefs.blockLeadMin}`), n]));
+  // 정확도·미리 알림 시간·화면 언어가 바뀌면 다시 예약되도록 ID 에 포함한다 (본문 문구가 언어를 따른다)
+  const want = new Map(desired.map((n) => [noticeId(`${n.key}|${prefs.exact ? 'x' : 'i'}|${prefs.eventLeadMin}|${prefs.blockLeadMin}|${getLocale()}`), n]));
   const { notifications: pending } = await LN.getPending();
   const have = new Set(pending.map((p) => p.id));
   const cancel = pending.filter((p) => !want.has(p.id)).map((p) => ({ id: p.id }));

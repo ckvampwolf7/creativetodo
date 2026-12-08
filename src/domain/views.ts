@@ -233,11 +233,11 @@ export function sidebarCounts(db: Db, today: ISODate): Counts {
 
 // ───────── 담당자 ─────────
 
-/** 프로젝트 작업에 붙은 담당자 이름 (가나다순) */
-export function assigneesOf(db: Db, projectId: string): string[] {
+/** 프로젝트 작업에 붙은 담당자 이름 (화면 언어의 사전순, 기본 가나다순) */
+export function assigneesOf(db: Db, projectId: string, locale = 'ko'): string[] {
   const names = new Set<string>();
   for (const t of Object.values(db.tasks)) if (t.projectId === projectId && isLive(t) && t.assignee) names.add(t.assignee);
-  return [...names].sort((a, b) => a.localeCompare(b, 'ko'));
+  return [...names].sort((a, b) => a.localeCompare(b, locale));
 }
 
 // ───────── 검색 ─────────
