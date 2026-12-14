@@ -5,7 +5,8 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 import { applyRemote, DEFAULT_SETTINGS, getData, setChangeListener } from '../store';
-import { countRecords, emptyMeta, SyncEngine, type Meta, type Remote, type Row } from './engine';
+import { countRecords, emptyMeta, SyncEngine, type Meta, type Remote } from './engine';
+import { countServerRecords, makeRemote } from './remote';
 
 const SUPABASE_URL = 'https://xgspdamwrpsywpyngbqe.supabase.co';
 /** 공개(publishable) 키: 브라우저에 들어가도 되는 키. 데이터는 서버의 행 보안 규칙이 지킨다. */
@@ -70,19 +71,6 @@ async function client(): Promise<SupabaseClient> {
   return sb;
 }
 
-function makeRemote(c: SupabaseClient): Remote {
-  return {
-    async pull(since, limit) {
-      const { data, error } = await c.from('haru_records').select('kind,id,data,deleted,updated_at,seq').gt('seq', since).order('seq').limit(limit);
-      if (error) throw error;
-      return (data ?? []).map((r) => ({ ...r, updated_at: Number(r.updated_at), seq: Number(r.seq) })) as Row[];
-    },
-    async push(rows) {
-      const { error } = await c.rpc('haru_push', { p_rows: rows });
-      if (error) throw error;
-    },
-  };
-}
 
 function describe(e: unknown): { offline: boolean; text: string } {
   const msg = String((e as { message?: string })?.message ?? e);
@@ -227,9 +215,7 @@ async function afterSignIn(c: SupabaseClient, userId: string, email: string | nu
     return;
   }
   // 처음 이 계정으로 맞추는 기기
-  const { count, error } = await c.from('haru_records').select('id', { count: 'exact', head: true }).eq('deleted', false).neq('kind', 'doc');
-  if (error) throw error;
-  const serverCount = count ?? 0;
+  const serverCount = await countServerRecords(c);
   const localCount = countRecords(getData());
   if (serverCount === 0) {
     engine!.markAllDirty();
