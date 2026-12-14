@@ -4,6 +4,7 @@ import { deleteCategory, deleteTemplate, exportJSON, importJSON, listBackups, mo
 import type { AlertStyle, Ringtone, Settings, ThemeName } from '../types';
 import { COLORS, Icon, toast } from './common';
 import { describeRepeat } from '../repeat';
+import { SyncCard } from './SyncPanel';
 
 export const THEMES: { id: ThemeName; name: string; color: string }[] = [
   { id: 'coral', name: '코랄', color: '#ff7a59' },
@@ -43,6 +44,8 @@ export function SettingsView({ onTestAlarm }: { onTestAlarm: () => void }) {
           <p className="sub">나에게 맞게 꾸미기</p>
         </div>
       </header>
+
+      <SyncCard />
 
       <div className="card">
         <h3>테마</h3>
@@ -227,7 +230,7 @@ export function SettingsView({ onTestAlarm }: { onTestAlarm: () => void }) {
             </li>
           ))}
         </ul>
-        <p className="muted small">모든 데이터는 이 브라우저 안(IndexedDB)에만 있어요. 다른 기기로 옮길 때는 백업 파일을 쓰세요.</p>
+        <p className="muted small">데이터는 이 브라우저 안(IndexedDB)에 저장되고, 로그인하면 계정에도 저장돼 다른 기기와 맞춰져요.</p>
         <button
           className="btn danger sm"
           onClick={() => {

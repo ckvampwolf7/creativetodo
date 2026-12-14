@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { todayYMD } from '../dates';
 import { dayProgress } from '../stats';
-import { focusRemaining, newTask, undo, useData, useSaveStatus } from '../store';
+import { focusRemaining, newTask, undo, useData } from '../store';
 import { unlockAudio } from '../sound';
 import type { Task } from '../types';
 import { AlertLayer, useReminderEngine } from './Alerts';
@@ -9,6 +9,7 @@ import { CalendarView } from './CalendarView';
 import { Icon, isTyping, Modal, toast, Toasts } from './common';
 import { FocusView } from './FocusView';
 import { useNow } from './hooks';
+import { SaveBadge, SyncChoice } from './SyncPanel';
 import { InsightsView } from './InsightsView';
 import { ListView } from './ListView';
 import { SettingsView, Shortcuts } from './SettingsView';
@@ -161,6 +162,7 @@ export function App() {
         </Modal>
       )}
       <AlertLayer onOpen={open} demo={demo} onDemoClose={() => setDemo(null)} />
+      <SyncChoice />
       <PipHost />
       <Toasts />
     </div>
@@ -181,12 +183,3 @@ function FocusMini({ onClick }: { onClick: () => void }) {
   );
 }
 
-function SaveBadge() {
-  const s = useSaveStatus();
-  const label = s.state === 'saved' ? '이 기기에 저장됨' : s.state === 'saving' ? '저장 중…' : s.state === 'error' ? '저장 실패' : '불러오는 중';
-  return (
-    <a href="#settings" className={'save-badge ' + s.state} title={s.at ? `마지막 저장 ${new Date(s.at).toLocaleTimeString('ko-KR')}` : ''}>
-      <i /> {label}
-    </a>
-  );
-}

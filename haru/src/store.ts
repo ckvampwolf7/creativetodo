@@ -95,6 +95,13 @@ function persist() {
   }, 250);
 }
 
+// 동기화가 변경을 알 수 있게 한다: isRemote = 다른 탭·서버에서 온 변경
+type ChangeListener = (next: Data, isRemote: boolean) => void;
+let changeListener: ChangeListener | null = null;
+export function setChangeListener(l: ChangeListener | null) {
+  changeListener = l;
+}
+
 const history: Data[] = [];
 function commit(next: Data, undoable = false) {
   if (undoable) {
@@ -104,6 +111,7 @@ function commit(next: Data, undoable = false) {
   data = next;
   emit();
   persist();
+  changeListener?.(data, false);
 }
 export function undo(): boolean {
   const prev = history.pop();
@@ -111,7 +119,16 @@ export function undo(): boolean {
   data = prev;
   emit();
   persist();
+  changeListener?.(data, false);
   return true;
+}
+/** 서버에서 받은 변경을 적용한다 (실행 취소 기록에 남기지 않고, 다시 보낼 것으로 표시하지 않는다) */
+export function applyRemote(fn: (d: Data) => Data) {
+  data = normalize(fn(data));
+  // 받아 온 데이터 전과 후가 섞이지 않게 실행 취소 기록은 비운다
+  history.length = 0;
+  emit();
+  persist();
 }
 
 function normalize(d: Partial<Data>): Data {
@@ -148,6 +165,7 @@ export async function loadData() {
     if (stored) {
       data = normalize(stored);
       emit();
+      changeListener?.(data, true);
     }
   });
 }

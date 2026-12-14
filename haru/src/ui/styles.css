@@ -503,3 +503,14 @@ h4 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); }
   .field.inline > span { min-width: 0; width: 100%; }
 }
 .w-add::placeholder { color: var(--w-muted); }
+
+/* 계정 · 동기화 */
+.sync-form { display: flex; flex-direction: column; gap: 10px; max-width: 360px; margin: 10px 0 4px; }
+.sync-form input { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+.sync-msg { margin: 10px 0 0; font-size: 13.5px; color: var(--warn); }
+.sync-choice { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+.sync-choice h3 { margin: 0; }
+.sync-choice p { margin: 0; }
+.sync-choice-btns { display: flex; flex-direction: column; gap: 10px; }
+.sync-choice-btns .btn { flex-direction: column; align-items: flex-start; text-align: left; padding: 12px 14px; height: auto; }
+.sync-choice-btns .btn small { font-weight: 400; font-size: 12px; opacity: 0.85; }
