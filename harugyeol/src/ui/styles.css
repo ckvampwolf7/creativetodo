@@ -544,7 +544,6 @@ h4 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); }
   .add-btn { font-size: 0; padding: 8px 10px; gap: 0; }
   .sync-pill { font-size: 0; gap: 0; }
 }
-}
 .w-add::placeholder { color: var(--w-muted); }
 
 /* 계정 · 동기화 */

@@ -1,15 +1,27 @@
-# 하루 — 개인용 할 일 · 하루 계획 웹 앱
+# 하루결 — 할 일 · 하루 계획 웹 앱 (로그인 · 동기화)
 
-할 일, 알림, 캘린더, 집중 타이머, 통계, 위젯을 한곳에서 쓰는 개인용 웹 앱. 서버 없이 브라우저 안(IndexedDB)에 저장한다.
+ChatGPT 사이트에서 만들었던 플래너(CREATIVE_PLANNER)를 ChatGPT 계정 없이 쓰도록 다시 만든 독립 웹 앱.
+하루(haru/) 코드를 바탕으로, 화면은 원본처럼 왼쪽 메뉴 · 오늘의 플래너 · 테마 3종(아쿠아 스플래시 · 바하 블루 · 프루트 도브)으로 바꿨다.
+
+- 공개 주소: https://harugyeol-six.vercel.app (Vercel 프로젝트 harugyeol, `npm run deploy`)
+- 로그인: creativetodo Supabase 계정(하루 · Clearday 와 같은 계정). 로그인 없이 이 기기에서만 쓸 수도 있다.
+- 동기화: 표 `harugyeol_records` + 함수 `harugyeol_push` (supabase/migrations/20261215000000_harugyeol_sync.sql)
+- 예전 ChatGPT 버전 데이터: 그쪽 설정 → 백업 내려받기 → 여기 설정 → ‘백업 파일 불러오기’ 로 할 일을 더한다.
 
 ## 실행
 
 ```
 npm install
-npm run dev      # http://localhost:5180
-npm test         # 문장 해석 · 반복 규칙 · 통계 테스트
-npm run build    # dist/ 에 정적 파일 (아무 정적 호스팅에 올리면 됨)
+npm run dev      # http://localhost:5210
+npm test
+npm run build
+npm run deploy   # 빌드 후 Vercel 프로덕션
+LIVE_SYNC=1 npx vitest run src/sync/live.test.ts   # 실서버 동기화 시험 (시험 계정 필요)
 ```
+
+---
+
+아래는 바탕이 된 하루의 기능 설명이다.
 
 ## 기능
 
