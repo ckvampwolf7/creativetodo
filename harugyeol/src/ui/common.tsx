@@ -1,3 +1,4 @@
+import { isEn, tr } from '../i18n';
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 // ───── 아이콘 (선 아이콘, currentColor) ─────
@@ -103,7 +104,11 @@ export function Toasts() {
 
 // ───── 축하 효과 ─────
 const CHEERS = ['잘했어요! 🎉', '하나 끝! 멋져요 ✨', '좋아요, 계속 가 볼까요? 💪', '오늘도 한 걸음 🌱', '완료! 가벼워졌죠? 🎈', '최고예요 🙌', '착착 진행 중 🚀'];
-export const randomCheer = () => CHEERS[Math.floor(Math.random() * CHEERS.length)];
+const CHEERS_EN = ['Nice work! 🎉', 'One down! ✨', 'Great, keep going! 💪', 'Another step forward 🌱', 'Done! Feels lighter? 🎈', 'Awesome 🙌', 'On a roll 🚀'];
+export const randomCheer = () => {
+  const list = isEn() ? CHEERS_EN : CHEERS;
+  return list[Math.floor(Math.random() * list.length)];
+};
 
 export function burst(x: number, y: number) {
   const colors = ['#ff7a59', '#ffd25e', '#3fb58f', '#5b8def', '#a46ee8', '#e66aa0'];
@@ -153,7 +158,7 @@ export async function fileToAttachment(f: File): Promise<{ name: string; type: s
       URL.revokeObjectURL(url);
     }
   }
-  if (f.size > 8 * 1024 * 1024) throw new Error('8MB 보다 큰 파일은 첨부할 수 없어요');
+  if (f.size > 8 * 1024 * 1024) throw new Error(tr('8MB 보다 큰 파일은 첨부할 수 없어요', "Files larger than 8 MB can't be attached"));
   return { name: f.name, type: f.type || 'application/octet-stream', dataUrl: await read(f) };
 }
 

@@ -1,6 +1,7 @@
+import { tr } from '../i18n';
 import { useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import { addDays, fmtDate, fmtTime, fromYMD, startOfWeek, todayYMD, toYMD, WD_KO } from '../dates';
+import { addDays, fmtDate, fmtLongDate, fmtMonth, fmtMonthYear, fmtTime, fromYMD, startOfWeek, todayYMD, toYMD, wd, wdLong } from '../dates';
 import { dayProgress } from '../stats';
 import { addTasks, useData } from '../store';
 import { buildTasks } from './QuickAdd';
@@ -11,9 +12,12 @@ import { Checkbox, dday } from './TaskItem';
 export type WKind = 'list' | 'calendar' | 'countdown';
 export type WSize = 's' | 'm' | 'l';
 export type WStyle = 'paper' | 'theme' | 'dark' | 'glass' | 'pastel';
-export const W_SIZES: Record<WSize, { w: number; h: number; name: string }> = { s: { w: 180, h: 180, name: '작게' }, m: { w: 370, h: 180, name: '보통' }, l: { w: 370, h: 390, name: '크게' } };
-const KIND_NAME: Record<WKind, string> = { list: '할 일 목록', calendar: '캘린더', countdown: 'D-day 카운트다운' };
-const STYLE_NAME: Record<WStyle, string> = { paper: '종이', theme: '테마 색', dark: '어둠', glass: '유리', pastel: '파스텔' };
+export const W_SIZES: Record<WSize, { w: number; h: number }> = { s: { w: 180, h: 180 }, m: { w: 370, h: 180 }, l: { w: 370, h: 390 } };
+const SIZE_NAME = (s: WSize) => tr({ s: '작게', m: '보통', l: '크게' }[s], { s: 'Small', m: 'Medium', l: 'Large' }[s]);
+const KIND_NAME = (k: WKind) => tr({ list: '할 일 목록', calendar: '캘린더', countdown: 'D-day 카운트다운' }[k], { list: 'Task list', calendar: 'Calendar', countdown: 'Countdown' }[k]);
+const STYLE_NAME = (s: WStyle) => tr({ paper: '종이', theme: '테마 색', dark: '어둠', glass: '유리', pastel: '파스텔' }[s], { paper: 'Paper', theme: 'Theme', dark: 'Dark', glass: 'Glass', pastel: 'Pastel' }[s]);
+const STYLES: WStyle[] = ['paper', 'theme', 'dark', 'glass', 'pastel'];
+const KINDS: WKind[] = ['list', 'calendar', 'countdown'];
 
 export function Widget({ kind, size, style, fill }: { kind: WKind; size: WSize; style: WStyle; fill?: boolean }) {
   const dim = W_SIZES[size];
@@ -37,7 +41,7 @@ function ListWidget({ size }: { size: WSize }) {
   return (
     <>
       <div className="w-head">
-        <b>{size === 's' ? '오늘' : `${d.getMonth() + 1}월 ${d.getDate()}일 ${WD_KO[d.getDay()]}요일`}</b>
+        <b>{size === 's' ? tr('오늘', 'Today') : fmtLongDate(d)}</b>
         <span className="w-prog">{p.done}/{p.total}</span>
       </div>
       <div className="w-bar"><i style={{ width: `${p.total ? (p.done / p.total) * 100 : 0}%` }} /></div>
@@ -49,14 +53,14 @@ function ListWidget({ size }: { size: WSize }) {
             {size !== 's' && t.time && <small>{fmtTime(t.time)}</small>}
           </li>
         ))}
-        {open.length === 0 && <li className="w-empty">모두 끝냈어요 🎉</li>}
-        {open.length > n && <li className="w-more">+{open.length - n}개 더</li>}
+        {open.length === 0 && <li className="w-empty">{tr('모두 끝냈어요 🎉', 'All done 🎉')}</li>}
+        {open.length > n && <li className="w-more">{tr(`+${open.length - n}개 더`, `+${open.length - n} more`)}</li>}
       </ul>
       {size === 'l' && (
         <input
           className="w-add"
           value={text}
-          placeholder="+ 오늘 할 일"
+          placeholder={tr('+ 오늘 할 일', '+ Task for today')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && text.trim()) {
@@ -79,9 +83,9 @@ function CalWidget({ size }: { size: WSize }) {
   if (size === 's') {
     return (
       <div className="w-cal-s">
-        <small>{WD_KO[d.getDay()]}요일</small>
+        <small>{wdLong(d.getDay())}</small>
         <b>{d.getDate()}</b>
-        <span>{d.getMonth() + 1}월 · 할 일 {todays.length}개</span>
+        <span>{tr(`${d.getMonth() + 1}월 · 할 일 ${todays.length}개`, `${todays.length} tasks`)}</span>
       </div>
     );
   }
@@ -89,14 +93,14 @@ function CalWidget({ size }: { size: WSize }) {
     const ws = startOfWeek(today, data.settings.weekStart);
     return (
       <>
-        <div className="w-head"><b>{d.getMonth() + 1}월</b><span className="w-prog">이번 주</span></div>
+        <div className="w-head"><b>{fmtMonth(d.getMonth())}</b><span className="w-prog">{tr('이번 주', 'This week')}</span></div>
         <div className="w-week">
           {Array.from({ length: 7 }, (_, i) => {
             const day = addDays(ws, i);
             const n = count(day);
             return (
               <div key={day} className={day === today ? 'today' : ''}>
-                <small>{WD_KO[fromYMD(day).getDay()]}</small>
+                <small>{wd(fromYMD(day).getDay())}</small>
                 <b>{fromYMD(day).getDate()}</b>
                 <span className="dots">{'•'.repeat(Math.min(n, 3))}</span>
               </div>
@@ -115,9 +119,9 @@ function CalWidget({ size }: { size: WSize }) {
   const s = startOfWeek(first, data.settings.weekStart);
   return (
     <>
-      <div className="w-head"><b>{d.getFullYear()}년 {d.getMonth() + 1}월</b></div>
+      <div className="w-head"><b>{fmtMonthYear(d.getFullYear(), d.getMonth())}</b></div>
       <div className="w-month">
-        {Array.from({ length: 7 }, (_, i) => <small key={i}>{WD_KO[(data.settings.weekStart + i) % 7]}</small>)}
+        {Array.from({ length: 7 }, (_, i) => <small key={i}>{wd((data.settings.weekStart + i) % 7)}</small>)}
         {Array.from({ length: 42 }, (_, i) => {
           const day = addDays(s, i);
           const n = count(day);
@@ -147,7 +151,7 @@ function CountdownWidget({ size }: { size: WSize }) {
   if (list.length === 0)
     return (
       <div className="w-empty center">
-        ⏳<br />할 일 상세에서 ‘D-day’를 켜면 여기에 보여요
+        ⏳<br />{tr('할 일 상세에서 ‘D-day’를 켜면 여기에 보여요', 'Turn on “D-day” in a task to see it here')}
       </div>
     );
   if (size === 's') {
@@ -228,55 +232,55 @@ export function WidgetsView() {
     const dim = W_SIZES[size];
     const url = `${location.pathname}?widget=${kind}&size=${size}&style=${style}`;
     const w = window.open(url, 'harugyeol-widget-' + kind, `popup=yes,width=${dim.w + 20},height=${dim.h + 20}`);
-    if (!w) toast('팝업이 막혔어요. 주소창에서 팝업을 허용해 주세요', { kind: 'warn' });
+    if (!w) toast(tr('팝업이 막혔어요. 주소창에서 팝업을 허용해 주세요', 'Pop-up blocked. Allow pop-ups from the address bar'), { kind: 'warn' });
   };
   return (
     <div className="view widgets-view">
       <header className="view-head">
         <div>
-          <h1>위젯</h1>
-          <p className="sub">작은 창으로 띄워 두고 바탕화면 위젯처럼 쓰세요. 체크하면 앱과 바로 맞춰져요.</p>
+          <h1>{tr('위젯', 'Widgets')}</h1>
+          <p className="sub">{tr('작은 창으로 띄워 두고 바탕화면 위젯처럼 쓰세요. 체크하면 앱과 바로 맞춰져요.', 'Open a small window and use it like a desktop widget. Checking a task updates the app right away.')}</p>
         </div>
       </header>
       <div className="card row wrap gap">
         <div className="field inline">
-          <span>크기</span>
+          <span>{tr('크기', 'Size')}</span>
           <div className="seg">
             {(Object.keys(W_SIZES) as WSize[]).map((s) => (
-              <button key={s} className={size === s ? 'on' : ''} onClick={() => setSize(s)}>{W_SIZES[s].name}</button>
+              <button key={s} className={size === s ? 'on' : ''} onClick={() => setSize(s)}>{SIZE_NAME(s)}</button>
             ))}
           </div>
         </div>
         <div className="field inline">
-          <span>스타일</span>
+          <span>{tr('스타일', 'Style')}</span>
           <div className="seg">
-            {(Object.keys(STYLE_NAME) as WStyle[]).map((s) => (
-              <button key={s} className={style === s ? 'on' : ''} onClick={() => setStyle(s)}>{STYLE_NAME[s]}</button>
+            {STYLES.map((s) => (
+              <button key={s} className={style === s ? 'on' : ''} onClick={() => setStyle(s)}>{STYLE_NAME(s)}</button>
             ))}
           </div>
         </div>
       </div>
       <div className="widget-gallery">
-        {(Object.keys(KIND_NAME) as WKind[]).map((k) => (
+        {KINDS.map((k) => (
           <div key={k} className="wg-item">
-            <h3>{KIND_NAME[k]}</h3>
+            <h3>{KIND_NAME(k)}</h3>
             <div className="wg-stage">
               <Widget kind={k} size={size} style={style} />
             </div>
             <div className="row gap">
               {pipSupported() && (
-                <button className="btn primary sm" onClick={() => openPip(k, size, style).catch(() => toast('항상 위 창을 열지 못했어요', { kind: 'warn' }))}>
-                  <Icon name="pin" size={14} /> 항상 위에 띄우기
+                <button className="btn primary sm" onClick={() => openPip(k, size, style).catch(() => toast(tr('항상 위 창을 열지 못했어요', "Couldn't open the always-on-top window"), { kind: 'warn' }))}>
+                  <Icon name="pin" size={14} /> {tr('항상 위에 띄우기', 'Keep on top')}
                 </button>
               )}
               <button className="btn sm" onClick={() => openWindow(k)}>
-                <Icon name="external" size={14} /> 새 창으로
+                <Icon name="external" size={14} /> {tr('새 창으로', 'New window')}
               </button>
             </div>
           </div>
         ))}
       </div>
-      <p className="hint-line">‘항상 위에 띄우기’는 Chrome·Edge 에서 다른 프로그램 위에 떠 있어요 (앱 탭이 열려 있어야 해요). ‘새 창으로’는 어느 브라우저에서나 돼요.</p>
+      <p className="hint-line">{tr('‘항상 위에 띄우기’는 Chrome·Edge 에서 다른 프로그램 위에 떠 있어요 (앱 탭이 열려 있어야 해요). ‘새 창으로’는 어느 브라우저에서나 돼요.', '“Keep on top” floats above other programs in Chrome and Edge (keep the app tab open). “New window” works in any browser.')}</p>
     </div>
   );
 }
@@ -286,7 +290,7 @@ export function WidgetWindow() {
   const kind = (q.get('widget') as WKind) || 'list';
   const size = (q.get('size') as WSize) || 'm';
   const style = (q.get('style') as WStyle) || 'paper';
-  document.title = `하루결 · ${KIND_NAME[kind] ?? '위젯'}`;
+  document.title = `${tr('하루결', 'Harugyeol')} · ${KIND_NAME(kind) ?? tr('위젯', 'Widget')}`;
   return (
     <div className="widget-window">
       <Widget kind={kind} size={size} style={style} fill />

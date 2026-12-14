@@ -1,4 +1,5 @@
-import { addDays, addMonths, diffDays, fromYMD, nthWeekdayOfMonth, startOfWeek, toYMD, weekday, WD_KO } from './dates';
+import { addDays, addMonths, diffDays, fmtMonthDay, fromYMD, nthWeekdayOfMonth, startOfWeek, toYMD, wd, wdLong, weekday, WD_KO } from './dates';
+import { isEn } from './i18n';
 import type { Repeat, YMD } from './types';
 
 /** date 이상인 첫 반복 날짜 (반복 시작일 정하기) */
@@ -88,8 +89,14 @@ export function occurrencesBetween(r: Repeat, first: YMD, start: YMD, end: YMD, 
 }
 
 const NTH_KO: Record<number, string> = { 1: '첫째', 2: '둘째', 3: '셋째', 4: '넷째', [-1]: '마지막' };
+const NTH_EN: Record<number, string> = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', [-1]: 'last' };
+const ord = (n: number) => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
 
 export function describeRepeat(r: Repeat): string {
+  return isEn() ? describeEn(r) : describeKo(r);
+}
+
+function describeKo(r: Repeat): string {
   const e = r.every > 1;
   switch (r.unit) {
     case 'day':
@@ -110,5 +117,29 @@ export function describeRepeat(r: Repeat): string {
     }
     case 'year':
       return (e ? `${r.every}년마다` : '매년') + (r.month && r.monthDay ? ` ${r.month}월 ${r.monthDay}일` : '');
+  }
+}
+
+function describeEn(r: Repeat): string {
+  const e = r.every > 1;
+  switch (r.unit) {
+    case 'day':
+      return e ? `Every ${r.every} days` : 'Daily';
+    case 'week': {
+      const ds = [...(r.weekdays ?? [])].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+      let days = ds.map((d) => wd(d)).join(', ');
+      if (ds.join() === '1,2,3,4,5') days = 'weekdays';
+      if (ds.length === 2 && ds.includes(0) && ds.includes(6)) days = 'weekends';
+      if (ds.length === 7) days = 'every day';
+      const head = r.every === 2 ? 'Every other week' : e ? `Every ${r.every} weeks` : 'Weekly';
+      return days ? `${head} on ${days}` : head;
+    }
+    case 'month': {
+      const head = e ? `Every ${r.every} months` : 'Monthly';
+      if (r.nth) return `${head} on the ${NTH_EN[r.nth.nth]} ${wdLong(r.nth.weekday)}`;
+      return r.monthDay ? `${head} on the ${ord(r.monthDay)}` : head;
+    }
+    case 'year':
+      return (e ? `Every ${r.every} years` : 'Yearly') + (r.month && r.monthDay ? ` on ${fmtMonthDay(new Date(2000, r.month - 1, r.monthDay))}` : '');
   }
 }

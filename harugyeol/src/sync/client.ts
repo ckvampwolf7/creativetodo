@@ -4,6 +4,7 @@
  */
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
+import { locale, tr } from '../i18n';
 import { applyRemote, DEFAULT_SETTINGS, getData, setChangeListener } from '../store';
 import { countRecords, emptyMeta, SyncEngine, type Meta, type Remote } from './engine';
 import { countServerRecords, makeRemote } from './remote';
@@ -75,13 +76,13 @@ async function client(): Promise<SupabaseClient> {
 function describe(e: unknown): { offline: boolean; text: string } {
   const msg = String((e as { message?: string })?.message ?? e);
   const offline = !navigator.onLine || /fetch|network|Failed to fetch|NetworkError|Load failed/i.test(msg);
-  if (offline) return { offline, text: '서버에 연결할 수 없어요. 연결되면 다시 맞춥니다.' };
-  if (/invalid login credentials/i.test(msg)) return { offline, text: '이메일 또는 비밀번호가 맞지 않아요.' };
-  if (/email not confirmed/i.test(msg)) return { offline, text: '이메일 확인이 아직 안 됐어요. 받은 메일의 확인 링크를 누른 뒤 다시 로그인하세요.' };
-  if (/already registered|already exists/i.test(msg)) return { offline, text: '이미 있는 계정이에요. 로그인하세요.' };
-  if (/password should be|weak/i.test(msg)) return { offline, text: '비밀번호가 너무 짧거나 약해요 (8자 이상).' };
-  if (/rate limit|too many/i.test(msg)) return { offline, text: '요청이 너무 많아요. 잠시 뒤 다시 해 주세요.' };
-  if (/JWT|not signed in|42501/i.test(msg)) return { offline, text: '로그인이 만료됐어요. 다시 로그인하세요.' };
+  if (offline) return { offline, text: tr('서버에 연결할 수 없어요. 연결되면 다시 맞춥니다.', "Can't reach the server. We'll sync again once you're back online.") };
+  if (/invalid login credentials/i.test(msg)) return { offline, text: tr('이메일 또는 비밀번호가 맞지 않아요.', 'Wrong email or password.') };
+  if (/email not confirmed/i.test(msg)) return { offline, text: tr('이메일 확인이 아직 안 됐어요. 받은 메일의 확인 링크를 누른 뒤 다시 로그인하세요.', "Your email isn't confirmed yet. Click the link in the email we sent, then sign in again.") };
+  if (/already registered|already exists/i.test(msg)) return { offline, text: tr('이미 있는 계정이에요. 로그인하세요.', 'That account already exists. Please sign in.') };
+  if (/password should be|weak/i.test(msg)) return { offline, text: tr('비밀번호가 너무 짧거나 약해요 (8자 이상).', 'Password is too short or weak (8+ characters).') };
+  if (/rate limit|too many/i.test(msg)) return { offline, text: tr('요청이 너무 많아요. 잠시 뒤 다시 해 주세요.', 'Too many requests. Please try again shortly.') };
+  if (/JWT|not signed in|42501/i.test(msg)) return { offline, text: tr('로그인이 만료됐어요. 다시 로그인하세요.', 'Your session expired. Please sign in again.') };
   return { offline, text: msg };
 }
 
@@ -189,7 +190,7 @@ export async function initSync() {
     const { data } = await c.auth.getSession();
     const user = data.session?.user;
     if (!user || user.id !== meta.userId) {
-      set({ status: 'error', error: '로그인이 만료됐어요. 다시 로그인하세요.', email: user?.email ?? null });
+      set({ status: 'error', error: tr('로그인이 만료됐어요. 다시 로그인하세요.', 'Your session expired. Please sign in again.'), email: user?.email ?? null });
       return;
     }
     remote = makeRemote(c);
@@ -266,7 +267,7 @@ export async function signIn(email: string, password: string): Promise<string | 
 }
 
 export async function signUp(email: string, password: string): Promise<string | null> {
-  if (password.length < 8) return '비밀번호는 8자 이상으로 해 주세요.';
+  if (password.length < 8) return tr('비밀번호는 8자 이상으로 해 주세요.', 'Use a password of at least 8 characters.');
   set({ status: 'connecting', error: null });
   try {
     const c = await client();
@@ -277,7 +278,7 @@ export async function signUp(email: string, password: string): Promise<string | 
       return null;
     }
     set({ status: 'off' });
-    return '확인 메일을 보냈어요. 메일의 확인 링크를 누른 뒤 여기서 로그인하세요.';
+    return tr('확인 메일을 보냈어요. 메일의 확인 링크를 누른 뒤 여기서 로그인하세요.', 'We sent a confirmation email. Click its link, then sign in here.');
   } catch (e) {
     const d = describe(e);
     set({ status: 'off', error: d.text });
@@ -309,10 +310,10 @@ if (typeof window !== 'undefined') {
 }
 
 export function lastSyncLabel(ts: number | null): string {
-  if (!ts) return '아직 안 함';
+  if (!ts) return tr('아직 안 함', 'not yet');
   const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 10) return '방금';
-  if (s < 60) return `${s}초 전`;
-  if (s < 3600) return `${Math.round(s / 60)}분 전`;
-  return new Date(ts).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  if (s < 10) return tr('방금', 'just now');
+  if (s < 60) return tr(`${s}초 전`, `${s}s ago`);
+  if (s < 3600) return tr(`${Math.round(s / 60)}분 전`, `${Math.round(s / 60)} min ago`);
+  return new Date(ts).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }

@@ -1,5 +1,6 @@
+import { locale, tr } from '../i18n';
 import { useMemo, useState } from 'react';
-import { addDays, fmtDuration, todayYMD, toYMD, WD_KO, fromYMD } from '../dates';
+import { addDays, fmtDuration, todayYMD, toYMD, fromYMD, wd } from '../dates';
 import { endFocus, extendFocus, focusRemaining, pauseFocus, resumeFocus, startFocus, updateSettings, updateTask, useData } from '../store';
 import { completeTask } from './actions';
 import { Icon } from './common';
@@ -34,8 +35,8 @@ export function FocusView() {
     <div className="view focus-view">
       <header className="view-head">
         <div>
-          <h1>집중 타이머</h1>
-          <p className="sub">할 일 하나만 골라서, 그것만 해요.</p>
+          <h1>{tr('집중 타이머', 'Focus timer')}</h1>
+          <p className="sub">{tr('할 일 하나만 골라서, 그것만 해요.', 'Pick one task and do just that.')}</p>
         </div>
       </header>
 
@@ -55,32 +56,32 @@ export function FocusView() {
                 <div className="ring-center">
                   <div className="ring-time">{mmss(rem)}</div>
                   <div className="ring-task">{task?.symbol} {f.title}</div>
-                  <div className="ring-state">{f.endAt ? `${new Date(f.endAt).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}에 끝나요` : '잠시 멈춤'}</div>
+                  <div className="ring-state">{f.endAt ? tr(`${new Date(f.endAt).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}에 끝나요`, `Ends at ${new Date(f.endAt).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}`) : tr('잠시 멈춤', 'Paused')}</div>
                 </div>
               </div>
             );
           })()}
           <div className="focus-controls">
             {f.endAt ? (
-              <button className="btn big" onClick={pauseFocus}><Icon name="pause" /> 멈춤</button>
+              <button className="btn big" onClick={pauseFocus}><Icon name="pause" /> {tr('멈춤', 'Pause')}</button>
             ) : (
-              <button className="btn big primary" onClick={resumeFocus}><Icon name="play" /> 다시 시작</button>
+              <button className="btn big primary" onClick={resumeFocus}><Icon name="play" /> {tr('다시 시작', 'Resume')}</button>
             )}
-            <button className="btn big" onClick={() => extendFocus(5)}>+5분</button>
-            <button className="btn big" onClick={() => endFocus(true)}><Icon name="check" /> 지금 끝내기</button>
-            <button className="btn big ghost" onClick={() => endFocus(false)}><Icon name="stop" /> 그만두기</button>
+            <button className="btn big" onClick={() => extendFocus(5)}>{tr('+5분', '+5 min')}</button>
+            <button className="btn big" onClick={() => endFocus(true)}><Icon name="check" /> {tr('지금 끝내기', 'Finish now')}</button>
+            <button className="btn big ghost" onClick={() => endFocus(false)}><Icon name="stop" /> {tr('그만두기', 'Give up')}</button>
           </div>
           {task && (
             <div className="focus-task card">
               <div className="row between">
                 <b>{task.symbol} {task.title}</b>
-                {!task.done && <button className="btn sm primary" onClick={(e) => completeTask(task.id, e.currentTarget)}>할 일 완료</button>}
+                {!task.done && <button className="btn sm primary" onClick={(e) => completeTask(task.id, e.currentTarget)}>{tr('할 일 완료', 'Complete task')}</button>}
               </div>
               {task.subtasks.length > 0 && (
                 <ul className="focus-subs">
                   {task.subtasks.map((s) => (
                     <li key={s.id} className={s.done ? 'done' : ''}>
-                      <button className={'check sm' + (s.done ? ' done' : '')} onClick={() => updateTask(task.id, { subtasks: task.subtasks.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })} aria-label="하위 완료">
+                      <button className={'check sm' + (s.done ? ' done' : '')} onClick={() => updateTask(task.id, { subtasks: task.subtasks.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)) })} aria-label={tr('하위 완료', 'Subtask done')}>
                         <Icon name="check" size={11} />
                       </button>
                       {s.title}
@@ -95,25 +96,25 @@ export function FocusView() {
       ) : (
         <div className="focus-setup card">
           <label className="field">
-            <span>무엇에 집중할까요?</span>
+            <span>{tr('무엇에 집중할까요?', 'What will you focus on?')}</span>
             <select value={taskId} onChange={(e) => setTaskId(e.target.value)}>
-              <option value="">(할 일 없이 집중만)</option>
+              <option value="">{tr('(할 일 없이 집중만)', '(Just focus, no task)')}</option>
               {candidates.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.symbol ? t.symbol + ' ' : ''}{t.title}{t.date === today ? ' · 오늘' : ''}
+                  {t.symbol ? t.symbol + ' ' : ''}{t.title}{t.date === today ? tr(' · 오늘', ' · today') : ''}
                 </option>
               ))}
             </select>
           </label>
           <div className="field">
-            <span>얼마나?</span>
+            <span>{tr('얼마나?', 'How long?')}</span>
             <div className="presets">
               {PRESETS.map((p) => (
-                <button key={p} className={'preset' + (mins === p ? ' on' : '')} onClick={() => setMins(p)}>{p}분</button>
+                <button key={p} className={'preset' + (mins === p ? ' on' : '')} onClick={() => setMins(p)}>{tr(`${p}분`, `${p} min`)}</button>
               ))}
               <label className="every">
-                <input type="number" min={1} max={480} value={mins} onChange={(e) => setMins(Math.max(1, Math.min(480, Number(e.target.value) || 1)))} aria-label="집중 시간(분)" />
-                <span>분</span>
+                <input type="number" min={1} max={480} value={mins} onChange={(e) => setMins(Math.max(1, Math.min(480, Number(e.target.value) || 1)))} aria-label={tr('집중 시간(분)', 'Focus minutes')} />
+                <span>{tr('분', 'min')}</span>
               </label>
             </div>
           </div>
@@ -124,37 +125,37 @@ export function FocusView() {
               startFocus(mins, data.tasks.find((t) => t.id === taskId) ?? null);
             }}
           >
-            <Icon name="play" /> {mins}분 집중 시작
+            <Icon name="play" /> {tr(`${mins}분 집중 시작`, `Start ${mins}-min focus`)}
           </button>
         </div>
       )}
 
       <div className="focus-stats">
-        <div className="card stat"><small>오늘</small><b>{fmtDuration(todaySec)}</b></div>
-        <div className="card stat"><small>지난 7일</small><b>{fmtDuration(week.reduce((a, w) => a + w.sec, 0))}</b></div>
-        <div className="card stat"><small>전체</small><b>{fmtDuration(totalSec)}</b></div>
+        <div className="card stat"><small>{tr('오늘', 'Today')}</small><b>{fmtDuration(todaySec)}</b></div>
+        <div className="card stat"><small>{tr('지난 7일', 'Last 7 days')}</small><b>{fmtDuration(week.reduce((a, w) => a + w.sec, 0))}</b></div>
+        <div className="card stat"><small>{tr('전체', 'All time')}</small><b>{fmtDuration(totalSec)}</b></div>
       </div>
       <div className="card">
-        <h3>최근 7일 집중</h3>
+        <h3>{tr('최근 7일 집중', 'Focus, last 7 days')}</h3>
         <div className="bars">
           {week.map((w) => (
             <div key={w.d} className="bar-col" title={fmtDuration(w.sec)}>
               <div className="bar" style={{ height: `${(w.sec / maxSec) * 100}%` }} />
-              <small>{WD_KO[fromYMD(w.d).getDay()]}</small>
+              <small>{wd(fromYMD(w.d).getDay())}</small>
             </div>
           ))}
         </div>
       </div>
       <div className="card">
-        <h3>집중 기록</h3>
-        {data.sessions.length === 0 && <p className="muted">아직 기록이 없어요. 첫 집중을 시작해 볼까요?</p>}
+        <h3>{tr('집중 기록', 'Focus history')}</h3>
+        {data.sessions.length === 0 && <p className="muted">{tr('아직 기록이 없어요. 첫 집중을 시작해 볼까요?', 'No sessions yet. Start your first focus?')}</p>}
         <ul className="history">
           {data.sessions.slice(0, 30).map((s) => (
             <li key={s.id}>
               <span>{s.completed ? '✅' : '⏹️'}</span>
               <span className="grow">{s.title}</span>
               <span className="muted">{fmtDuration(s.actualSec)}</span>
-              <span className="muted small">{new Date(s.startedAt).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
+              <span className="muted small">{new Date(s.startedAt).toLocaleString(locale(), { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>
             </li>
           ))}
         </ul>

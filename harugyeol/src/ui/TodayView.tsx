@@ -1,6 +1,7 @@
 /** 오늘: 오늘의 플래너 첫 화면 (할 일 · 템플릿 · 집중 타이머 · 이번 주 · 오늘의 진행) */
+import { tr } from '../i18n';
 import { useMemo, useState } from 'react';
-import { addDays, fromYMD, startOfWeek, todayYMD, toYMD, WD_KO } from '../dates';
+import { addDays, fmtLongDate, fromYMD, startOfWeek, todayYMD, toYMD, wd } from '../dates';
 import { dayProgress } from '../stats';
 import { addTasks, focusRemaining, pauseFocus, resumeFocus, startFocus, templateToTask, updateSettings, useData } from '../store';
 import type { Settings, Task } from '../types';
@@ -11,10 +12,10 @@ import { sortTasks } from './sort';
 import { TaskItem } from './TaskItem';
 
 type Filter = 'open' | 'done' | 'all';
-const FILTERS: [Filter, string][] = [
-  ['open', '남은 일'],
-  ['done', '완료'],
-  ['all', '전체'],
+const FILTERS: [Filter, string, string][] = [
+  ['open', '남은 일', 'To do'],
+  ['done', '완료', 'Done'],
+  ['all', '전체', 'All'],
 ];
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
@@ -44,12 +45,12 @@ export function TodayView({ onOpen, onNav, inputRef }: { onOpen: (id: string) =>
       <section className="hero">
         <div>
           <p className="hero-date">
-            <Icon name="sun" size={15} /> {d.getFullYear()}년 {d.getMonth() + 1}월 {d.getDate()}일 {WD_KO[d.getDay()]}요일
+            <Icon name="sun" size={15} /> {fmtLongDate(d, true)}
           </p>
-          <h1>오늘의 플래너</h1>
+          <h1>{tr('오늘의 플래너', "Today's planner")}</h1>
           <div className="hero-chips">
-            <span>남은 일 {remaining}</span>
-            <span>완료 {doneN}</span>
+            <span>{tr('남은 일', 'To do')} {remaining}</span>
+            <span>{tr('완료', 'Done')} {doneN}</span>
           </div>
         </div>
         <HeroArt />
@@ -60,15 +61,15 @@ export function TodayView({ onOpen, onNav, inputRef }: { onOpen: (id: string) =>
           <section className="card">
             <div className="card-head">
               <h3>
-                오늘 할 일 <small className="count">{todays.length}</small>
+                {tr('오늘 할 일', "Today's tasks")} <small className="count">{todays.length}</small>
               </h3>
             </div>
-            <QuickAdd defaultDate={today} inputRef={inputRef} placeholder='예: "금요일 오후 3시 전화하기"' />
+            <QuickAdd defaultDate={today} inputRef={inputRef} placeholder={tr('예: "금요일 오후 3시 전화하기"', 'e.g. "Call mom Friday 3pm"')} />
             <div className="list-tools">
               <div className="tabs">
-                {FILTERS.map(([id, name]) => (
+                {FILTERS.map(([id, ko, en]) => (
                   <button key={id} className={filter === id ? 'on' : ''} onClick={() => setFilter(id)}>
-                    {name}
+                    {tr(ko, en)}
                   </button>
                 ))}
               </div>
@@ -78,7 +79,7 @@ export function TodayView({ onOpen, onNav, inputRef }: { onOpen: (id: string) =>
               {shown.length === 0 && (
                 <div className="empty">
                   <Icon name="list" size={22} />
-                  <div>{filter === 'done' ? '오늘 끝낸 일이 아직 없어요.' : todays.length ? '오늘 할 일을 모두 끝냈어요! 🎉' : '오늘 할 일이 없어요. 위에 한 줄 적어 볼까요?'}</div>
+                  <div>{filter === 'done' ? tr('오늘 끝낸 일이 아직 없어요.', 'Nothing finished yet today.') : todays.length ? tr('오늘 할 일을 모두 끝냈어요! 🎉', 'All done for today! 🎉') : tr('오늘 할 일이 없어요. 위에 한 줄 적어 볼까요?', 'Nothing planned today. Add one above?')}</div>
                 </div>
               )}
               {shown.map((t) => (
@@ -89,13 +90,13 @@ export function TodayView({ onOpen, onNav, inputRef }: { onOpen: (id: string) =>
 
           <section className="card">
             <div className="card-head">
-              <h3>할 일 템플릿</h3>
-              <button className="icon-btn ghost" onClick={() => onNav('settings')} title="템플릿 관리 (설정)" aria-label="템플릿 관리">
+              <h3>{tr('할 일 템플릿', 'Task templates')}</h3>
+              <button className="icon-btn ghost" onClick={() => onNav('settings')} title={tr('템플릿 관리 (설정)', 'Manage templates (Settings)')} aria-label={tr('템플릿 관리', 'Manage templates')}>
                 <Icon name="widget" size={16} />
               </button>
             </div>
             {data.templates.length === 0 ? (
-              <p className="muted small">템플릿이 없어요. 할 일을 열고 ‘템플릿으로 저장’을 누르면 여기에 생겨요.</p>
+              <p className="muted small">{tr('템플릿이 없어요. 할 일을 열고 ‘템플릿으로 저장’을 누르면 여기에 생겨요.', 'No templates yet. Open a task and choose “Save as template”.')}</p>
             ) : (
               <div className="tpl-grid">
                 {data.templates.slice(0, 6).map((tp, i) => {
@@ -107,13 +108,13 @@ export function TodayView({ onOpen, onNav, inputRef }: { onOpen: (id: string) =>
                       style={{ '--c': color } as React.CSSProperties}
                       onClick={() => {
                         addTasks([templateToTask(tp, today)]);
-                        toast(`‘${tp.name}’을 오늘 할 일에 넣었어요`, { kind: 'ok' });
+                        toast(tr(`‘${tp.name}’을 오늘 할 일에 넣었어요`, `Added “${tp.name}” to today`), { kind: 'ok' });
                       }}
-                      title="눌러서 오늘 할 일에 넣기"
+                      title={tr('눌러서 오늘 할 일에 넣기', 'Click to add to today')}
                     >
                       <span className="tpl-ico">{tp.symbol || '📋'}</span>
                       <b>{tp.name}</b>
-                      <small>하위 할 일 {tp.subtasks.length}개</small>
+                      <small>{tr(`하위 할 일 ${tp.subtasks.length}개`, `${tp.subtasks.length} subtasks`)}</small>
                     </button>
                   );
                 })}
@@ -127,8 +128,8 @@ export function TodayView({ onOpen, onNav, inputRef }: { onOpen: (id: string) =>
           <WeekCard onNav={onNav} />
           <section className="card">
             <div className="card-head">
-              <h3>오늘의 진행</h3>
-              <button className="icon-btn ghost" onClick={() => onNav('insights')} aria-label="진행 상황 보기">
+              <h3>{tr('오늘의 진행', "Today's progress")}</h3>
+              <button className="icon-btn ghost" onClick={() => onNav('insights')} aria-label={tr('진행 상황 보기', 'View progress')}>
                 <Icon name="chart" size={16} />
               </button>
             </div>
@@ -140,7 +141,7 @@ export function TodayView({ onOpen, onNav, inputRef }: { onOpen: (id: string) =>
               <i style={{ width: `${prog.total ? (prog.done / prog.total) * 100 : 0}%` }} />
             </div>
             <p className="muted small">
-              {prog.total}개 중 {prog.done}개 완료
+              {tr(`${prog.total}개 중 ${prog.done}개 완료`, `${prog.done} of ${prog.total} done`)}
             </p>
           </section>
         </div>
@@ -153,11 +154,11 @@ export function SortSelect({ mode }: { mode: Settings['sortMode'] }) {
   return (
     <label className="sort-sel">
       <Icon name="list" size={14} />
-      <select value={mode} onChange={(e) => updateSettings({ sortMode: e.target.value as Settings['sortMode'] })} aria-label="정렬">
-        <option value="manual">직접 정렬</option>
-        <option value="time">날짜·시간순</option>
-        <option value="flag">중요 먼저</option>
-        <option value="created">최근 추가순</option>
+      <select value={mode} onChange={(e) => updateSettings({ sortMode: e.target.value as Settings['sortMode'] })} aria-label={tr('정렬', 'Sort')}>
+        <option value="manual">{tr('직접 정렬', 'Manual')}</option>
+        <option value="time">{tr('날짜·시간순', 'By date & time')}</option>
+        <option value="flag">{tr('중요 먼저', 'Important first')}</option>
+        <option value="created">{tr('최근 추가순', 'Recently added')}</option>
       </select>
     </label>
   );
@@ -176,9 +177,9 @@ function FocusCard({ onNav }: { onNav: (v: string) => void }) {
     <section className="card focus-card">
       <div className="card-head">
         <h3>
-          <Icon name="timer" size={16} /> 집중 타이머
+          <Icon name="timer" size={16} /> {tr('집중 타이머', 'Focus timer')}
         </h3>
-        <button className="icon-btn ghost" onClick={() => onNav('focus')} aria-label="집중 타이머 설정">
+        <button className="icon-btn ghost" onClick={() => onNav('focus')} aria-label={tr('집중 타이머 설정', 'Focus timer settings')}>
           <Icon name="gear" size={16} />
         </button>
       </div>
@@ -190,20 +191,20 @@ function FocusCard({ onNav }: { onNav: (v: string) => void }) {
         </svg>
         <div className="fc-center">
           <b>{mmss(rem)}</b>
-          <small>{f ? (f.endAt ? f.title : '잠시 멈춤') : '집중 시간'}</small>
+          <small>{f ? (f.endAt ? f.title : tr('잠시 멈춤', 'Paused')) : tr('집중 시간', 'Focus time')}</small>
         </div>
       </div>
       {!f ? (
         <button className="btn fc-btn" onClick={() => startFocus(data.settings.focusMinutes)}>
-          <Icon name="play" size={14} /> 집중 시작
+          <Icon name="play" size={14} /> {tr('집중 시작', 'Start focus')}
         </button>
       ) : f.endAt ? (
         <button className="btn fc-btn" onClick={pauseFocus}>
-          <Icon name="pause" size={14} /> 멈춤
+          <Icon name="pause" size={14} /> {tr('멈춤', 'Pause')}
         </button>
       ) : (
         <button className="btn fc-btn" onClick={resumeFocus}>
-          <Icon name="play" size={14} /> 이어서 하기
+          <Icon name="play" size={14} /> {tr('이어서 하기', 'Resume')}
         </button>
       )}
     </section>
@@ -218,8 +219,8 @@ function WeekCard({ onNav }: { onNav: (v: string) => void }) {
   return (
     <section className="card">
       <div className="card-head">
-        <h3>이번 주</h3>
-        <button className="icon-btn ghost" onClick={() => onNav('calendar')} aria-label="캘린더 열기">
+        <h3>{tr('이번 주', 'This week')}</h3>
+        <button className="icon-btn ghost" onClick={() => onNav('calendar')} aria-label={tr('캘린더 열기', 'Open calendar')}>
           <Icon name="cal" size={16} />
         </button>
       </div>
@@ -228,7 +229,7 @@ function WeekCard({ onNav }: { onNav: (v: string) => void }) {
           const has = data.tasks.some((t) => t.date === d && !t.done);
           return (
             <button key={d} className={'wk-day' + (d === today ? ' on' : '')} onClick={() => onNav('calendar')} title={d}>
-              <small>{WD_KO[fromYMD(d).getDay()]}</small>
+              <small>{wd(fromYMD(d).getDay())}</small>
               <b>{fromYMD(d).getDate()}</b>
               <i className={has ? 'dot' : ''} />
             </button>

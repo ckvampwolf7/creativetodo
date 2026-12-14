@@ -4,6 +4,7 @@ import { dayProgress } from '../stats';
 import { focusRemaining, newTask, saveCategory, uid, undo, useData } from '../store';
 import { unlockAudio } from '../sound';
 import { useSync } from '../sync/client';
+import { tr } from '../i18n';
 import type { Task } from '../types';
 import { AlertLayer, useReminderEngine } from './Alerts';
 import { CalendarView } from './CalendarView';
@@ -19,14 +20,15 @@ import { TodayView } from './TodayView';
 import { PipHost, WidgetsView } from './Widgets';
 
 const VIEWS = [
-  { id: 'today', name: '오늘', icon: 'sun' },
-  { id: 'list', name: '전체 할 일', icon: 'list' },
-  { id: 'calendar', name: '캘린더', icon: 'cal' },
-  { id: 'focus', name: '집중 타이머', icon: 'timer' },
-  { id: 'insights', name: '진행 상황', icon: 'chart' },
-  { id: 'widgets', name: '위젯', icon: 'widget' },
-  { id: 'settings', name: '설정', icon: 'gear' },
+  { id: 'today', ko: '오늘', en: 'Today', icon: 'sun' },
+  { id: 'list', ko: '전체 할 일', en: 'All tasks', icon: 'list' },
+  { id: 'calendar', ko: '캘린더', en: 'Calendar', icon: 'cal' },
+  { id: 'focus', ko: '집중 타이머', en: 'Focus timer', icon: 'timer' },
+  { id: 'insights', ko: '진행 상황', en: 'Progress', icon: 'chart' },
+  { id: 'widgets', ko: '위젯', en: 'Widgets', icon: 'widget' },
+  { id: 'settings', ko: '설정', en: 'Settings', icon: 'gear' },
 ] as const;
+const viewName = (v: (typeof VIEWS)[number]) => tr(v.ko, v.en);
 type ViewId = (typeof VIEWS)[number]['id'];
 const MAIN_VIEWS = VIEWS.filter((v) => v.id !== 'settings');
 
@@ -104,7 +106,7 @@ export function App() {
     const k = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !isTyping(e)) {
         e.preventDefault();
-        toast(undo() ? '되돌렸어요' : '되돌릴 것이 없어요');
+        toast(undo() ? tr('되돌렸어요', 'Undone') : tr('되돌릴 것이 없어요', 'Nothing to undo'));
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -141,14 +143,14 @@ export function App() {
           <span className="logo">
             <Icon name="check" size={16} />
           </span>
-          <b>하루결</b>
+          <b>{tr('하루결', 'Harugyeol')}</b>
         </a>
-        <div className="side-label">워크스페이스</div>
+        <div className="side-label">{tr('워크스페이스', 'Workspace')}</div>
         <nav>
           {MAIN_VIEWS.map((v, i) => (
-            <a key={v.id} href={'#' + v.id} className={view === v.id && !(v.id === 'list' && arg) ? 'on' : ''} title={`${v.name} (Alt+${i + 1})`} aria-current={view === v.id ? 'page' : undefined}>
+            <a key={v.id} href={'#' + v.id} className={view === v.id && !(v.id === 'list' && arg) ? 'on' : ''} title={`${viewName(v)} (Alt+${i + 1})`} aria-current={view === v.id ? 'page' : undefined}>
               <Icon name={v.icon} size={17} />
-              <span>{v.name}</span>
+              <span>{viewName(v)}</span>
               {v.id === 'today' && <small className="badge-n">{prog.total - prog.done}</small>}
             </a>
           ))}
@@ -156,8 +158,8 @@ export function App() {
         <FocusMini onClick={() => nav('focus')} />
 
         <div className="side-label row between">
-          <span>카테고리</span>
-          <button className="icon-btn ghost xs" onClick={() => setAddingCat(true)} aria-label="카테고리 추가" title="카테고리 추가">
+          <span>{tr('카테고리', 'Categories')}</span>
+          <button className="icon-btn ghost xs" onClick={() => setAddingCat(true)} aria-label={tr('카테고리 추가', 'Add category')} title={tr('카테고리 추가', 'Add category')}>
             <Icon name="plus" size={14} />
           </button>
         </div>
@@ -185,23 +187,23 @@ export function App() {
                 setAddingCat(false);
               }}
             >
-              <input name="name" autoFocus placeholder="새 카테고리 이름" onBlur={(e) => !e.currentTarget.value && setAddingCat(false)} onKeyDown={(e) => e.key === 'Escape' && setAddingCat(false)} />
+              <input name="name" autoFocus placeholder={tr('새 카테고리 이름', 'New category name')} onBlur={(e) => !e.currentTarget.value && setAddingCat(false)} onKeyDown={(e) => e.key === 'Escape' && setAddingCat(false)} />
             </form>
           )}
         </div>
 
         <div className="side-foot">
           <nav>
-            <a href="#settings" className={view === 'settings' ? 'on' : ''} title="설정 (Alt+7)">
+            <a href="#settings" className={view === 'settings' ? 'on' : ''} title={tr('설정 (Alt+7)', 'Settings (Alt+7)')}>
               <Icon name="gear" size={17} />
-              <span>설정</span>
+              <span>{tr('설정', 'Settings')}</span>
             </a>
           </nav>
           <button className="who" onClick={() => setAccount(true)}>
             <span className="avatar">{who ? who[0].toUpperCase() : '?'}</span>
             <span className="grow">
-              <b>{who ? who.split('@')[0] : '로그인하지 않음'}</b>
-              <small>{who ? '개인 워크스페이스 · 동기화' : '눌러서 로그인 · 동기화'}</small>
+              <b>{who ? who.split('@')[0] : tr('로그인하지 않음', 'Not signed in')}</b>
+              <small>{who ? tr('개인 워크스페이스 · 동기화', 'Personal workspace · synced') : tr('눌러서 로그인 · 동기화', 'Click to sign in and sync')}</small>
             </span>
           </button>
         </div>
@@ -211,17 +213,17 @@ export function App() {
         <header className="topbar">
           <div className="crumbs">
             <Icon name="widget" size={15} />
-            <span>워크스페이스</span>
+            <span>{tr('워크스페이스', 'Workspace')}</span>
             <span className="sep">/</span>
-            <b>{catName ?? cur.name}</b>
+            <b>{catName ?? viewName(cur)}</b>
           </div>
           <div className="row">
             <SyncPill onClick={() => setAccount(true)} />
-            <button className="icon-btn" onClick={() => setSearch(true)} aria-label="검색 (Ctrl+K)" title="검색 (Ctrl+K)">
+            <button className="icon-btn" onClick={() => setSearch(true)} aria-label={tr('검색 (Ctrl+K)', 'Search (Ctrl+K)')} title={tr('검색 (Ctrl+K)', 'Search (Ctrl+K)')}>
               <Icon name="search" size={17} />
             </button>
             <button className="btn add-btn" onClick={focusAdd}>
-              <Icon name="plus" size={15} /> 할 일 추가
+              <Icon name="plus" size={15} /> {tr('할 일 추가', 'Add task')}
             </button>
           </div>
         </header>
@@ -232,7 +234,7 @@ export function App() {
           {view === 'focus' && <FocusView />}
           {view === 'insights' && <InsightsView onOpen={open} />}
           {view === 'widgets' && <WidgetsView />}
-          {view === 'settings' && <SettingsView onTestAlarm={() => setDemo(newTask({ title: '알람 미리 보기', symbol: '🔔', notes: '알람은 이렇게 울려요. 완료·미루기·끄기를 눌러 보세요.' }))} />}
+          {view === 'settings' && <SettingsView onTestAlarm={() => setDemo(newTask({ title: tr('알람 미리 보기', 'Alarm preview'), symbol: '🔔', notes: tr('알람은 이렇게 울려요. 완료·미루기·끄기를 눌러 보세요.', 'This is how alarms ring. Try Done, Snooze or Dismiss.') }))} />}
         </main>
       </div>
 
@@ -248,11 +250,11 @@ export function App() {
       )}
       {account && <AccountModal onClose={() => setAccount(false)} />}
       {help && (
-        <Modal onClose={() => setHelp(false)} label="단축키">
+        <Modal onClose={() => setHelp(false)} label={tr('단축키', 'Keyboard shortcuts')}>
           <div className="pad">
             <div className="row between">
-              <h2>단축키</h2>
-              <button className="icon-btn" onClick={() => setHelp(false)} aria-label="닫기"><Icon name="x" /></button>
+              <h2>{tr('단축키', 'Keyboard shortcuts')}</h2>
+              <button className="icon-btn" onClick={() => setHelp(false)} aria-label={tr('닫기', 'Close')}><Icon name="x" /></button>
             </div>
             <Shortcuts />
           </div>
@@ -280,7 +282,7 @@ function SearchModal({ onClose, onPick }: { onClose: () => void; onPick: (id: st
       .slice(0, 30);
   }, [q, data.tasks, data.categories]);
   return (
-    <Modal onClose={onClose} label="검색">
+    <Modal onClose={onClose} label={tr('검색', 'Search')}>
       <div className="search-modal">
         <label className="search-box">
           <Icon name="search" size={18} />
@@ -288,12 +290,12 @@ function SearchModal({ onClose, onPick }: { onClose: () => void; onPick: (id: st
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="할 일, 메모, 카테고리 검색"
+            placeholder={tr('할 일, 메모, 카테고리 검색', 'Search tasks, notes, categories')}
             onKeyDown={(e) => e.key === 'Enter' && hits[0] && onPick(hits[0].id)}
           />
         </label>
         <ul className="search-hits">
-          {q.trim() && hits.length === 0 && <li className="muted small pad">찾는 할 일이 없어요.</li>}
+          {q.trim() && hits.length === 0 && <li className="muted small pad">{tr('찾는 할 일이 없어요.', 'No matching tasks.')}</li>}
           {hits.map((t) => (
             <li key={t.id}>
               <button onClick={() => onPick(t.id)} className={t.done ? 'is-done' : ''}>
@@ -301,7 +303,7 @@ function SearchModal({ onClose, onPick }: { onClose: () => void; onPick: (id: st
                   {t.symbol ? t.symbol + ' ' : ''}
                   {t.title}
                 </span>
-                <small className="muted">{t.done ? '완료' : t.date ? fmtDate(t.date) : '날짜 없음'}</small>
+                <small className="muted">{t.done ? tr('완료', 'Done') : t.date ? fmtDate(t.date) : tr('날짜 없음', 'No date')}</small>
               </button>
             </li>
           ))}

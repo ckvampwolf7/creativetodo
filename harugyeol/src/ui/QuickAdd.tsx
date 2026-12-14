@@ -1,3 +1,4 @@
+import { locale, tr } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmtDate, fmtTime, todayYMD } from '../dates';
 import { parseInput, splitInput } from '../parse';
@@ -62,12 +63,12 @@ export function QuickAdd({ defaultDate, defaultCategoryId, placeholder, inputRef
     const tasks = buildTasks(text, split, { date: defaultDate, categoryId: defaultCategoryId });
     addTasks(tasks);
     setText('');
-    toast(tasks.length > 1 ? `할 일 ${tasks.length}개를 추가했어요` : `추가했어요${tasks[0].date ? ' · ' + fmtDate(tasks[0].date) : ''}`, { kind: 'ok' });
+    toast(tasks.length > 1 ? tr(`할 일 ${tasks.length}개를 추가했어요`, `Added ${tasks.length} tasks`) : `${tr('추가했어요', 'Added')}${tasks[0].date ? ' · ' + fmtDate(tasks[0].date) : ''}`, { kind: 'ok' });
   };
 
   const toggleMic = () => {
     if (!SpeechRec) {
-      toast('이 브라우저는 음성 입력을 지원하지 않아요 (Chrome·Edge 에서 돼요)', { kind: 'warn' });
+      toast(tr('이 브라우저는 음성 입력을 지원하지 않아요 (Chrome·Edge 에서 돼요)', "This browser doesn't support voice input (try Chrome or Edge)"), { kind: 'warn' });
       return;
     }
     if (listening) {
@@ -75,7 +76,7 @@ export function QuickAdd({ defaultDate, defaultCategoryId, placeholder, inputRef
       return;
     }
     const rec = new SpeechRec();
-    rec.lang = 'ko-KR';
+    rec.lang = locale();
     rec.interimResults = true;
     rec.continuous = false;
     const base = text ? text.trimEnd() + ' ' : '';
@@ -90,7 +91,7 @@ export function QuickAdd({ defaultDate, defaultCategoryId, placeholder, inputRef
     };
     rec.onerror = (e: any) => {
       setListening(false);
-      if (e.error === 'not-allowed') toast('마이크 권한을 허용해 주세요', { kind: 'warn' });
+      if (e.error === 'not-allowed') toast(tr('마이크 권한을 허용해 주세요', 'Please allow microphone access'), { kind: 'warn' });
     };
     recRef.current = rec;
     rec.start();
@@ -111,41 +112,41 @@ export function QuickAdd({ defaultDate, defaultCategoryId, placeholder, inputRef
             if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit();
             if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
           }}
-          placeholder={listening ? '듣고 있어요…' : placeholder ?? '할 일 추가 — 예) 내일 오후 3시 치과 #생활, 매주 월 수 운동'}
-          aria-label="할 일 빠른 입력"
+          placeholder={listening ? tr('듣고 있어요…', 'Listening…') : placeholder ?? tr('할 일 추가 — 예) 내일 오후 3시 치과 #생활, 매주 월 수 운동', 'Add a task — e.g. Dentist tomorrow 3pm #Personal, Gym every Mon Wed')}
+          aria-label={tr('할 일 빠른 입력', 'Quick add task')}
         />
-        <button className={'icon-btn' + (split ? ' on' : '')} title="여러 할 일로 나누기 (쉼표·줄바꿈·그리고)" onClick={() => setSplit(!split)} aria-pressed={split}>
+        <button className={'icon-btn' + (split ? ' on' : '')} title={tr('여러 할 일로 나누기 (쉼표·줄바꿈·그리고)', 'Split into several tasks (commas, new lines, "and then")')} onClick={() => setSplit(!split)} aria-pressed={split}>
           <Icon name="sparkle" />
         </button>
         <div className="menu-wrap">
-          <button className="icon-btn" title="템플릿으로 추가" onClick={() => setTplOpen(!tplOpen)}>
+          <button className="icon-btn" title={tr('템플릿으로 추가', 'Add from template')} onClick={() => setTplOpen(!tplOpen)}>
             <Icon name="template" />
           </button>
           {tplOpen && (
             <div className="menu" onMouseLeave={() => setTplOpen(false)}>
-              <div className="menu-title">템플릿</div>
-              {data.templates.length === 0 && <div className="menu-empty">할 일 상세 화면에서 ‘템플릿으로 저장’을 눌러 만들어요</div>}
+              <div className="menu-title">{tr('템플릿', 'Templates')}</div>
+              {data.templates.length === 0 && <div className="menu-empty">{tr('할 일 상세 화면에서 ‘템플릿으로 저장’을 눌러 만들어요', 'Open a task and choose “Save as template” to make one')}</div>}
               {data.templates.map((tp) => (
                 <button
                   key={tp.id}
                   onClick={() => {
                     addTasks([templateToTask(tp, defaultDate)]);
                     setTplOpen(false);
-                    toast(`‘${tp.name}’ 템플릿으로 추가했어요`, { kind: 'ok' });
+                    toast(tr(`‘${tp.name}’ 템플릿으로 추가했어요`, `Added from template “${tp.name}”`), { kind: 'ok' });
                   }}
                 >
                   <span>{tp.symbol ?? '📋'}</span> {tp.name}
-                  {tp.subtasks.length > 0 && <small> · 하위 {tp.subtasks.length}</small>}
+                  {tp.subtasks.length > 0 && <small> · {tr('하위', 'subtasks')} {tp.subtasks.length}</small>}
                 </button>
               ))}
             </div>
           )}
         </div>
-        <button className={'icon-btn mic' + (listening ? ' on' : '')} title="음성으로 입력" onClick={toggleMic} aria-pressed={listening}>
+        <button className={'icon-btn mic' + (listening ? ' on' : '')} title={tr('음성으로 입력', 'Voice input')} onClick={toggleMic} aria-pressed={listening}>
           <Icon name="mic" />
         </button>
         <button className="btn primary sm" onClick={submit} disabled={!text.trim()}>
-          추가
+          {tr('추가', 'Add')}
         </button>
       </div>
       {preview.length > 0 && (
@@ -156,13 +157,13 @@ export function QuickAdd({ defaultDate, defaultCategoryId, placeholder, inputRef
               {(p.date ?? defaultDate) && <span className="chip">📅 {fmtDate((p.date ?? defaultDate)!)}</span>}
               {p.time && <span className="chip">🕒 {fmtTime(p.time)}</span>}
               {p.repeat && <span className="chip">🔁 {describeRepeat(p.repeat)}</span>}
-              {(p.reminder !== undefined || (p.time && data.settings.autoReminder)) && <span className="chip">🔔 {p.reminder ? `${p.reminder}분 전` : '정시'}</span>}
-              {p.category && <span className="chip">#{p.category}{!data.categories.some((c) => c.name === p.category) && ' (새로)'}</span>}
+              {(p.reminder !== undefined || (p.time && data.settings.autoReminder)) && <span className="chip">🔔 {p.reminder ? tr(`${p.reminder}분 전`, `${p.reminder} min before`) : tr('정시', 'At time')}</span>}
+              {p.category && <span className="chip">#{p.category}{!data.categories.some((c) => c.name === p.category) && tr(' (새로)', ' (new)')}</span>}
               {!p.category && cat(defaultCategoryId) && <span className="chip">{cat(defaultCategoryId)!.emoji} {cat(defaultCategoryId)!.name}</span>}
-              {p.flagged && <span className="chip">🚩 깃발</span>}
+              {p.flagged && <span className="chip">🚩 {tr('깃발', 'Flag')}</span>}
             </div>
           ))}
-          {split && <div className="qa-hint">✨ {preview.length}개의 할 일로 나눠서 추가해요</div>}
+          {split && <div className="qa-hint">✨ {tr(`${preview.length}개의 할 일로 나눠서 추가해요`, `Will add ${preview.length} separate tasks`)}</div>}
         </div>
       )}
     </div>

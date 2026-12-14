@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { fmtDate } from '../dates';
 import { getData, toggleDone, undo } from '../store';
 import { successPop } from '../sound';
@@ -15,5 +16,5 @@ export function completeTask(id: string, from?: HTMLElement | null) {
     const r = from.getBoundingClientRect();
     burst(r.left + r.width / 2, r.top + r.height / 2);
   }
-  toast(next ? `${randomCheer()} 다음: ${fmtDate(next.date!)}` : randomCheer(), { kind: 'ok', action: { label: '되돌리기', run: () => undo() } });
+  toast(next ? `${randomCheer()} ${tr('다음', 'Next')}: ${fmtDate(next.date!)}` : randomCheer(), { kind: 'ok', action: { label: tr('되돌리기', 'Undo'), run: () => undo() } });
 }

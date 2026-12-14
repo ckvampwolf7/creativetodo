@@ -664,3 +664,9 @@ h4 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); }
   .hero-art { display: none; }
   .tpl-grid { grid-template-columns: 1fr; }
 }
+
+/* 언어 고르기 */
+.lang-pick { flex-wrap: nowrap; flex-shrink: 0; }
+.lang-pick button { white-space: nowrap; }
+.gate-brand { flex-wrap: wrap; }
+.gate-brand .lang-pick { margin-left: auto; align-self: flex-start; }

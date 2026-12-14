@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { todayYMD, toMs } from './dates';
+import { tr } from './i18n';
 import { idbDel, idbGet, idbKeys, idbPut } from './idb';
 import { nextOccurrence } from './repeat';
 import type { ActiveFocus, Category, Data, FocusSession, Settings, Task, Template } from './types';
@@ -18,16 +19,17 @@ export const DEFAULT_SETTINGS: Settings = {
   sortMode: 'manual',
 };
 
-function seed(): Data {
+/** 처음 열 때의 예시 데이터 (지금 화면 언어로 만든다) */
+export function seed(): Data {
   const cats: Category[] = [
-    { id: 'c-personal', name: '개인', color: '#d9667a', emoji: '🙂' },
-    { id: 'c-work', name: '업무', color: '#6b6fbf', emoji: '💼' },
-    { id: 'c-routine', name: '루틴', color: '#2a9d8f', emoji: '🔁' },
+    { id: 'c-personal', name: tr('개인', 'Personal'), color: '#d9667a', emoji: '🙂' },
+    { id: 'c-work', name: tr('업무', 'Work'), color: '#6b6fbf', emoji: '💼' },
+    { id: 'c-routine', name: tr('루틴', 'Routine'), color: '#2a9d8f', emoji: '🔁' },
   ];
   const templates: Template[] = [
-    { id: uid(), name: '하루 계획하기', title: '하루 계획하기', notes: '', subtasks: ['가장 중요한 일 세 가지 고르기', '시간 블록 나누기'], categoryId: 'c-routine', symbol: '☀️' },
-    { id: uid(), name: '주간 돌아보기', title: '주간 돌아보기', notes: '', subtasks: ['이번 주 잘한 일 적기', '다음 주 목표 정하기'], categoryId: 'c-work', symbol: '📖' },
-    { id: uid(), name: '저녁 루틴', title: '저녁 루틴', notes: '', subtasks: ['내일 할 일 확인', '스트레칭 10분'], categoryId: 'c-routine', symbol: '🌙' },
+    { id: uid(), name: tr('하루 계획하기', 'Plan my day'), title: tr('하루 계획하기', 'Plan my day'), notes: '', subtasks: [tr('가장 중요한 일 세 가지 고르기', 'Pick the three most important things'), tr('시간 블록 나누기', 'Block out time')], categoryId: 'c-routine', symbol: '☀️' },
+    { id: uid(), name: tr('주간 돌아보기', 'Weekly review'), title: tr('주간 돌아보기', 'Weekly review'), notes: '', subtasks: [tr('이번 주 잘한 일 적기', 'Write down this week’s wins'), tr('다음 주 목표 정하기', 'Set goals for next week')], categoryId: 'c-work', symbol: '📖' },
+    { id: uid(), name: tr('저녁 루틴', 'Evening routine'), title: tr('저녁 루틴', 'Evening routine'), notes: '', subtasks: [tr('내일 할 일 확인', 'Check tomorrow’s tasks'), tr('스트레칭 10분', 'Stretch for 10 minutes')], categoryId: 'c-routine', symbol: '🌙' },
   ];
   const now = Date.now();
   const t = todayYMD();
@@ -35,7 +37,7 @@ function seed(): Data {
   return {
     version: 1,
     tasks: [
-      { ...base, id: uid(), title: '하루결에 오신 걸 환영해요 — 입력창에 "내일 오후 3시 치과 #개인"처럼 적어 보세요', date: t, order: 0, symbol: '👋', categoryId: 'c-personal' },
+      { ...base, id: uid(), title: tr('하루결에 오신 걸 환영해요 — 입력창에 "내일 오후 3시 치과 #개인"처럼 적어 보세요', 'Welcome to Harugyeol — try typing "Dentist tomorrow 3pm #Personal" in the box'), date: t, order: 0, symbol: '👋', categoryId: 'c-personal' },
     ],
     categories: cats,
     templates,
@@ -207,7 +209,7 @@ export function importJSON(text: string): number {
   }
   // 다른 플래너(예: 예전 ChatGPT 버전)의 백업: 할 일만 골라 지금 데이터에 더한다
   const foreign = fromForeignBackup(parsed);
-  if (!foreign.tasks.length) throw new Error('할 일을 찾지 못했어요. 하루결·하루 백업 파일이나 할 일 목록이 든 JSON 파일인지 확인하세요.');
+  if (!foreign.tasks.length) throw new Error(tr('할 일을 찾지 못했어요. 하루결·하루 백업 파일이나 할 일 목록이 든 JSON 파일인지 확인하세요.', 'No tasks found. Check that this is a Harugyeol/Haru backup or a JSON file with a task list.'));
   const names = new Map(data.categories.map((c) => [c.name.toLowerCase(), c.id]));
   const cats = [...data.categories];
   const catId = (name?: string) => {
@@ -378,7 +380,7 @@ export function deleteTask(id: string) {
 export function duplicateTask(id: string) {
   const t = data.tasks.find((x) => x.id === id);
   if (!t) return;
-  addTasks([newTask({ ...t, id: uid(), title: t.title + ' (복사본)', done: false, doneAt: undefined, seriesId: undefined, subtasks: t.subtasks.map((s) => ({ ...s, id: uid() })) })]);
+  addTasks([newTask({ ...t, id: uid(), title: t.title + tr(' (복사본)', ' (copy)'), done: false, doneAt: undefined, seriesId: undefined, subtasks: t.subtasks.map((s) => ({ ...s, id: uid() })) })]);
 }
 
 /** 수동 정렬: ids 순서대로 order 를 다시 매긴다 */
@@ -447,7 +449,7 @@ export function updateSettings(p: Partial<Settings>) {
 // ───────────────────────── 집중 타이머 ─────────────────────────
 export function startFocus(minutes: number, task?: Task | null) {
   const sec = Math.round(minutes * 60);
-  const f: ActiveFocus = { taskId: task?.id ?? null, title: task?.title ?? '집중 시간', plannedSec: sec, startedAt: Date.now(), endAt: Date.now() + sec * 1000, remainingSec: sec };
+  const f: ActiveFocus = { taskId: task?.id ?? null, title: task?.title ?? tr('집중 시간', 'Focus time'), plannedSec: sec, startedAt: Date.now(), endAt: Date.now() + sec * 1000, remainingSec: sec };
   commit({ ...data, focus: f });
 }
 export function focusRemaining(f: ActiveFocus, now = Date.now()): number {

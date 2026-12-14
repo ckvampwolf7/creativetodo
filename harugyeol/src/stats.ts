@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import { addDays, diffDays, toYMD } from './dates';
 import { describeRepeat, occurrencesBetween } from './repeat';
 import type { FocusSession, Task, YMD } from './types';
@@ -113,17 +114,17 @@ export function badges(tasks: Task[], sessions: FocusSession[], best: number): B
   const habits = new Set(tasks.filter((t) => t.done && t.seriesId).map((t) => t.seriesId)).size;
   const b = (id: string, emoji: string, name: string, desc: string, value: number, goal: number): Badge => ({ id, emoji, name, desc, earned: value >= goal, progress: Math.min(1, value / goal) });
   return [
-    b('first', '🌱', '첫 걸음', '할 일 1개 완료', done, 1),
-    b('ten', '🌿', '꾸준한 시작', '할 일 10개 완료', done, 10),
-    b('fifty', '🌳', '실천가', '할 일 50개 완료', done, 50),
-    b('hundred', '🏆', '백 번의 완료', '할 일 100개 완료', done, 100),
-    b('fiveh', '👑', '계획의 달인', '할 일 500개 완료', done, 500),
-    b('s3', '🔥', '3일 연속', '3일 연속 완료', best, 3),
-    b('s7', '⚡', '일주일 연속', '7일 연속 완료', best, 7),
-    b('s30', '🌟', '한 달 연속', '30일 연속 완료', best, 30),
-    b('f1', '🎯', '첫 집중', '집중 25분', focusMin, 25),
-    b('f10', '🧘', '몰입 10시간', '집중 합계 10시간', focusMin, 600),
-    b('h1', '🔁', '습관 만들기', '반복 할 일 완료', habits, 1),
-    b('h3', '🗓️', '루틴 세 개', '서로 다른 반복 할 일 3개 완료', habits, 3),
+    b('first', '🌱', tr('첫 걸음', 'First step'), tr('할 일 1개 완료', 'Complete 1 task'), done, 1),
+    b('ten', '🌿', tr('꾸준한 시작', 'Steady start'), tr('할 일 10개 완료', 'Complete 10 tasks'), done, 10),
+    b('fifty', '🌳', tr('실천가', 'Doer'), tr('할 일 50개 완료', 'Complete 50 tasks'), done, 50),
+    b('hundred', '🏆', tr('백 번의 완료', 'Century'), tr('할 일 100개 완료', 'Complete 100 tasks'), done, 100),
+    b('fiveh', '👑', tr('계획의 달인', 'Planning master'), tr('할 일 500개 완료', 'Complete 500 tasks'), done, 500),
+    b('s3', '🔥', tr('3일 연속', '3-day streak'), tr('3일 연속 완료', 'Finish tasks 3 days in a row'), best, 3),
+    b('s7', '⚡', tr('일주일 연속', 'Week streak'), tr('7일 연속 완료', 'Finish tasks 7 days in a row'), best, 7),
+    b('s30', '🌟', tr('한 달 연속', 'Month streak'), tr('30일 연속 완료', 'Finish tasks 30 days in a row'), best, 30),
+    b('f1', '🎯', tr('첫 집중', 'First focus'), tr('집중 25분', 'Focus for 25 minutes'), focusMin, 25),
+    b('f10', '🧘', tr('몰입 10시간', 'Deep 10 hours'), tr('집중 합계 10시간', '10 hours of focus in total'), focusMin, 600),
+    b('h1', '🔁', tr('습관 만들기', 'Habit builder'), tr('반복 할 일 완료', 'Complete a repeating task'), habits, 1),
+    b('h3', '🗓️', tr('루틴 세 개', 'Three routines'), tr('서로 다른 반복 할 일 3개 완료', 'Complete 3 different repeating tasks'), habits, 3),
   ];
 }

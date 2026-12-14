@@ -1,4 +1,5 @@
 /** 알림음은 Web Audio 로 만든다 (파일 없이). */
+import { tr } from './i18n';
 import type { Ringtone } from './types';
 
 let ctx: AudioContext | null = null;
@@ -37,6 +38,9 @@ export const RINGTONES: { id: Ringtone; name: string }[] = [
   { id: 'digital', name: '디지털 알람' },
   { id: 'soft', name: '잔잔한' },
 ];
+const RINGTONE_EN: Record<Ringtone, string> = { chime: 'Chime', bell: 'Bell', marimba: 'Marimba', digital: 'Digital alarm', soft: 'Soft' };
+/** 화면에 보일 알림음 이름 */
+export const ringtoneName = (id: Ringtone) => tr(RINGTONES.find((r) => r.id === id)?.name ?? id, RINGTONE_EN[id] ?? id);
 
 /** 한 번 울리고 길이(초)를 돌려준다 */
 export function playRingtone(r: Ringtone): number {

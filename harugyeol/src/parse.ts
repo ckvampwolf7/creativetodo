@@ -2,6 +2,7 @@
  * 빠른 입력 문장에서 날짜·시간·반복·알림·카테고리·깃발을 찾아낸다.
  * 예) "내일 오후 3시 치과 #개인 !" / "매주 월 수 금 7시 운동" / "매달 첫째 수요일 회의"
  */
+import { tr } from './i18n';
 import { addDays, addMonths, fromYMD, toYMD, weekday } from './dates';
 import { firstOnOrAfter } from './repeat';
 import type { Repeat, YMD } from './types';
@@ -61,7 +62,7 @@ export function parseInput(input: string, today: YMD): Parsed {
   });
   take(/\s!{1,3}(?=\s)/, () => {
     res.flagged = true;
-    res.found.push('깃발');
+    res.found.push(tr('깃발', 'flag'));
   });
 
   // ── 알림 ──
@@ -234,7 +235,7 @@ export function parseInput(input: string, today: YMD): Parsed {
       if (h >= 1 && h <= 6) h += 12;
       return setTime(h, 0, m[0].trim());
     }],
-    [/정오|\bnoon\b/i, () => setTime(12, 0, '정오')],
+    [/정오|\bnoon\b/i, () => setTime(12, 0, tr('정오', 'noon'))],
     [/(아침|점심|저녁|밤)\s*에(?=\s)/, (m) => {
       const map: Record<string, number> = { 아침: 8, 점심: 12, 저녁: 19, 밤: 21 };
       return setTime(map[m[1]], 0, m[1]);
@@ -243,7 +244,7 @@ export function parseInput(input: string, today: YMD): Parsed {
   if (!res.time) {
     for (const [re, fn] of timeRules) if (take(re, fn)) break;
   } else {
-    res.found.push('오후 8:00');
+    res.found.push(tr('오후 8:00', '8:00 PM'));
   }
 
   // 반복인데 날짜가 없으면 오늘 이후 첫 회차, 매년 반복은 기준 날짜를 채운다

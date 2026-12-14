@@ -1,5 +1,6 @@
+import { tr } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { addDays, addMonths, fmtDate, fmtTime, fromYMD, startOfWeek, todayYMD, toYMD, WD_KO } from '../dates';
+import { addDays, addMonths, fmtDate, fmtMonthDay, fmtMonthYear, fmtTime, fromYMD, startOfWeek, todayYMD, toYMD, wd } from '../dates';
 import { occurrencesBetween } from '../repeat';
 import { updateTask, useData } from '../store';
 import type { Task, YMD } from '../types';
@@ -107,7 +108,7 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
   });
 
   const selD = fromYMD(sel);
-  const title = mode === 'month' ? `${selD.getFullYear()}년 ${selD.getMonth() + 1}월` : `${fromYMD(range.start).getMonth() + 1}월 ${fromYMD(range.start).getDate()}일 – ${fromYMD(range.end).getMonth() + 1}월 ${fromYMD(range.end).getDate()}일`;
+  const title = mode === 'month' ? fmtMonthYear(selD.getFullYear(), selD.getMonth()) : `${fmtMonthDay(fromYMD(range.start))} – ${fmtMonthDay(fromYMD(range.end))}`;
   const dayItems = items.get(sel) ?? [];
   const wdOrder = Array.from({ length: 7 }, (_, i) => (ws + i) % 7);
 
@@ -116,26 +117,26 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
       <header className="view-head">
         <div>
           <h1>{title}</h1>
-          <p className="sub">←→↑↓ 날짜 이동 · [ ] 이전/다음 · T 오늘 · 1·2·3 보기 전환 · 끌어서 날짜 바꾸기</p>
+          <p className="sub">{tr('←→↑↓ 날짜 이동 · [ ] 이전/다음 · T 오늘 · 1·2·3 보기 전환 · 끌어서 날짜 바꾸기', '←→↑↓ move · [ ] prev/next · T today · 1·2·3 switch view · drag to reschedule')}</p>
         </div>
         <div className="row">
-          <div className="seg" role="tablist" aria-label="캘린더 보기">
+          <div className="seg" role="tablist" aria-label={tr('캘린더 보기', 'Calendar view')}>
             {(['week', '3day', 'month'] as Mode[]).map((m) => (
               <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)} role="tab" aria-selected={mode === m}>
-                {{ week: '주간 목록', '3day': '3일', month: '월' }[m]}
+                {tr({ week: '주간 목록', '3day': '3일', month: '월' }[m], { week: 'Week list', '3day': '3 days', month: 'Month' }[m])}
               </button>
             ))}
           </div>
-          <button className="icon-btn" onClick={() => step(-1)} aria-label="이전"><Icon name="chevL" /></button>
-          <button className="btn sm" onClick={() => setSel(today)}>오늘</button>
-          <button className="icon-btn" onClick={() => step(1)} aria-label="다음"><Icon name="chevR" /></button>
+          <button className="icon-btn" onClick={() => step(-1)} aria-label={tr('이전', 'Previous')}><Icon name="chevL" /></button>
+          <button className="btn sm" onClick={() => setSel(today)}>{tr('오늘', 'Today')}</button>
+          <button className="icon-btn" onClick={() => step(1)} aria-label={tr('다음', 'Next')}><Icon name="chevR" /></button>
         </div>
       </header>
 
       {mode === 'month' && (
         <div className="month">
           {wdOrder.map((w) => (
-            <div key={w} className={'mh' + (w === 0 ? ' sun' : w === 6 ? ' sat' : '')}>{WD_KO[w]}</div>
+            <div key={w} className={'mh' + (w === 0 ? ' sun' : w === 6 ? ' sat' : '')}>{wd(w)}</div>
           ))}
           {Array.from({ length: 42 }, (_, i) => {
             const d = addDays(range.start, i);
@@ -173,9 +174,9 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
             return (
               <div key={d} className={'wrow' + (d === today ? ' today' : '') + (d === sel ? ' sel' : '') + (dropDay === d ? ' drop' : '')} onClick={() => setSel(d)} {...dropProps(d)}>
                 <div className="wday">
-                  <b className={dd.getDay() === 0 ? 'sun' : dd.getDay() === 6 ? 'sat' : ''}>{WD_KO[dd.getDay()]}</b>
+                  <b className={dd.getDay() === 0 ? 'sun' : dd.getDay() === 6 ? 'sat' : ''}>{wd(dd.getDay())}</b>
                   <span>{dd.getDate()}</span>
-                  <div className="density" title={`${its.length}개`}>
+                  <div className="density" title={tr(`${its.length}개`, `${its.length} tasks`)}>
                     {Array.from({ length: Math.min(its.length, 8) }, (_, k) => (
                       <i key={k} className={k < its.length - open ? 'done' : ''} />
                     ))}
@@ -203,13 +204,13 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
               <div key={d} className={'dcol' + (d === today ? ' today' : '') + (d === sel ? ' sel' : '') + (dropDay === d ? ' drop' : '')} onClick={() => setSel(d)} {...dropProps(d)}>
                 <div className="dcol-head">
                   <b>{fmtDate(d, today)}</b>
-                  <span>{dd.getMonth() + 1}/{dd.getDate()} {WD_KO[dd.getDay()]}</span>
+                  <span>{dd.getMonth() + 1}/{dd.getDate()} {wd(dd.getDay())}</span>
                 </div>
                 <div className="dcol-body">
                   {its.filter((x) => !x.task.time).map((it) => <Chip key={it.task.id + it.date} it={it} onOpen={onOpen} wide />)}
-                  {its.some((x) => x.task.time) && <div className="dcol-sep">시간 순</div>}
+                  {its.some((x) => x.task.time) && <div className="dcol-sep">{tr('시간 순', 'By time')}</div>}
                   {its.filter((x) => x.task.time).map((it) => <Chip key={it.task.id + it.date} it={it} onOpen={onOpen} wide showTime />)}
-                  {its.length === 0 && <div className="empty small">비어 있어요</div>}
+                  {its.length === 0 && <div className="empty small">{tr('비어 있어요', 'Empty')}</div>}
                 </div>
               </div>
             );
@@ -219,9 +220,9 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
 
       <section className="day-panel">
         <h2>
-          {fmtDate(sel, today)} <small>{dayItems.filter((i) => !i.task.done).length}개 남음</small>
+          {fmtDate(sel, today)} <small>{tr(`${dayItems.filter((i) => !i.task.done).length}개 남음`, `${dayItems.filter((i) => !i.task.done).length} left`)}</small>
         </h2>
-        <QuickAdd defaultDate={sel} inputRef={addRef} placeholder={`${fmtDate(sel, today)}에 할 일 추가 (Enter)`} />
+        <QuickAdd defaultDate={sel} inputRef={addRef} placeholder={tr(`${fmtDate(sel, today)}에 할 일 추가 (Enter)`, `Add a task for ${fmtDate(sel, today)} (Enter)`)} />
         <div className="task-list">
           {sortTasks(dayItems.filter((i) => !i.virtual).map((i) => i.task), 'time').map((t) => (
             <TaskItem key={t.id} task={t} onOpen={onOpen} showDate={false} onFocusNav={() => onNav('focus')} />
@@ -231,11 +232,11 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
               <span className="check ghost"><Icon name="repeat" size={12} /></span>
               <div className="task-main">
                 <div className="task-title">{i.task.symbol && <span className="sym">{i.task.symbol}</span>}<span className="t">{i.task.title}</span></div>
-                <div className="task-meta"><span>반복 예정{i.task.time ? ' · ' + fmtTime(i.task.time) : ''}</span></div>
+                <div className="task-meta"><span>{tr('반복 예정', 'Repeats')}{i.task.time ? ' · ' + fmtTime(i.task.time) : ''}</span></div>
               </div>
             </div>
           ))}
-          {dayItems.length === 0 && <div className="empty">이 날은 비어 있어요</div>}
+          {dayItems.length === 0 && <div className="empty">{tr('이 날은 비어 있어요', 'Nothing on this day')}</div>}
         </div>
       </section>
     </div>

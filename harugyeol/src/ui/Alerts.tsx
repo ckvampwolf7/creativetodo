@@ -1,3 +1,4 @@
+import { locale, tr } from '../i18n';
 import { useEffect, useRef } from 'react';
 import { fmtTime } from '../dates';
 import { dismissAlert, endFocus, getData, markReminded, snooze, useData } from '../store';
@@ -35,11 +36,11 @@ export function useReminderEngine(leader: boolean, onOpen: (id: string) => void)
       if (due.length) {
         for (const t of due) {
           const when = t.time ? fmtTime(t.time) : '';
-          notify(`⏰ ${t.title}`, when ? `${when} 할 일이에요` : '할 일 알림', t.id, t.alertStyle !== 'notify', () => onOpen(t.id));
+          notify(`⏰ ${t.title}`, when ? tr(`${when} 할 일이에요`, `Due at ${when}`) : tr('할 일 알림', 'Task reminder'), t.id, t.alertStyle !== 'notify', () => onOpen(t.id));
           lastNotified.current.set(t.id, now);
           if (t.alertStyle === 'notify') {
             playRingtone(d.settings.ringtone);
-            toast(`⏰ ${t.title}`, { kind: 'info', action: { label: '보기', run: () => onOpen(t.id) } }, 8000);
+            toast(`⏰ ${t.title}`, { kind: 'info', action: { label: tr('보기', 'View'), run: () => onOpen(t.id) } }, 8000);
           }
           if (t.alertStyle === 'persistent') playRingtone(d.settings.ringtone);
         }
@@ -51,7 +52,7 @@ export function useReminderEngine(leader: boolean, onOpen: (id: string) => void)
         const last = lastNotified.current.get(t.id) ?? 0;
         if (now - last > 5 * 60000) {
           lastNotified.current.set(t.id, now);
-          notify(`🔔 아직 남았어요: ${t.title}`, '완료하거나 미루기를 눌러 주세요', t.id, true, () => onOpen(t.id));
+          notify(tr(`🔔 아직 남았어요: ${t.title}`, `🔔 Still to do: ${t.title}`), tr('완료하거나 미루기를 눌러 주세요', 'Mark it done or snooze it'), t.id, true, () => onOpen(t.id));
           playRingtone(d.settings.ringtone);
         }
       }
@@ -60,8 +61,8 @@ export function useReminderEngine(leader: boolean, onOpen: (id: string) => void)
       if (f?.endAt && f.endAt <= now) {
         endFocus(true);
         playRingtone(d.settings.ringtone);
-        notify('🎯 집중 완료!', `${f.title} · ${Math.round(f.plannedSec / 60)}분`, 'focus', false);
-        toast(`🎯 집중 완료! ${Math.round(f.plannedSec / 60)}분 동안 잘 해냈어요`, { kind: 'ok' }, 8000);
+        notify(tr('🎯 집중 완료!', '🎯 Focus complete!'), `${f.title} · ${Math.round(f.plannedSec / 60)}${tr('분', ' min')}`, 'focus', false);
+        toast(tr(`🎯 집중 완료! ${Math.round(f.plannedSec / 60)}분 동안 잘 해냈어요`, `🎯 Focus complete! Great ${Math.round(f.plannedSec / 60)} minutes`), { kind: 'ok' }, 8000);
       }
     };
     tick();
@@ -99,28 +100,28 @@ export function AlertLayer({ onOpen, demo, onDemoClose }: { onOpen: (id: string)
               <span className="grow" onClick={() => onOpen(t.id)}>
                 <b>{t.title}</b> {t.time && <small>{fmtTime(t.time)}</small>}
               </span>
-              <button className="btn sm primary" onClick={(e) => completeTask(t.id, e.currentTarget)}>완료</button>
-              <button className="btn sm" onClick={() => snooze(t.id, 10)}>10분 뒤</button>
-              <button className="btn sm ghost" onClick={() => dismissAlert(t.id)}>확인</button>
+              <button className="btn sm primary" onClick={(e) => completeTask(t.id, e.currentTarget)}>{tr('완료', 'Done')}</button>
+              <button className="btn sm" onClick={() => snooze(t.id, 10)}>{tr('10분 뒤', 'In 10 min')}</button>
+              <button className="btn sm ghost" onClick={() => dismissAlert(t.id)}>{tr('확인', 'OK')}</button>
             </div>
           ))}
         </div>
       )}
       {alarm && (
-        <div className="alarm" role="alertdialog" aria-label="알람">
+        <div className="alarm" role="alertdialog" aria-label={tr('알람', 'Alarm')}>
           <div className="alarm-inner">
-            <div className="alarm-clock">{new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}</div>
+            <div className="alarm-clock">{new Date().toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}</div>
             <div className="alarm-bell">⏰</div>
             <h2>{alarm.symbol} {alarm.title}</h2>
             {alarm.notes && <p className="pre">{alarm.notes}</p>}
             <div className="alarm-actions">
-              <button className="btn big primary" onClick={close(() => completeTask(alarm.id))}><Icon name="check" /> 완료</button>
+              <button className="btn big primary" onClick={close(() => completeTask(alarm.id))}><Icon name="check" /> {tr('완료', 'Done')}</button>
               <div className="row gap">
                 {[5, 10, 30, 60].map((m) => (
-                  <button key={m} className="btn" onClick={close(() => snooze(alarm.id, m))}>{m < 60 ? `${m}분` : '1시간'} 뒤</button>
+                  <button key={m} className="btn" onClick={close(() => snooze(alarm.id, m))}>{m < 60 ? tr(`${m}분 뒤`, `${m} min later`) : tr('1시간 뒤', '1 hour later')}</button>
                 ))}
               </div>
-              <button className="btn ghost" onClick={close(() => dismissAlert(alarm.id))}>알람 끄기</button>
+              <button className="btn ghost" onClick={close(() => dismissAlert(alarm.id))}>{tr('알람 끄기', 'Dismiss alarm')}</button>
             </div>
           </div>
         </div>

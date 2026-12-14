@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { useRef } from 'react';
 import { fmtDate, fmtTime, todayYMD } from '../dates';
 import { describeRepeat } from '../repeat';
@@ -19,7 +20,7 @@ export function Checkbox({ task, size }: { task: Task; size?: 'sm' }) {
         e.stopPropagation();
         completeTask(task.id, ref.current);
       }}
-      aria-label={task.done ? '완료 취소' : '완료'}
+      aria-label={task.done ? tr('완료 취소', 'Mark not done') : tr('완료', 'Mark done')}
       aria-pressed={task.done}
     >
       <Icon name="check" size={size ? 12 : 14} />
@@ -76,7 +77,7 @@ export function TaskItem({
       <div className="task-main">
         <div className="task-title">
           {task.symbol && <span className="sym">{task.symbol}</span>}
-          <span className="t">{task.title || '(제목 없음)'}</span>
+          <span className="t">{task.title || tr('(제목 없음)', '(untitled)')}</span>
         </div>
         <div className="task-meta">
           {showDate && task.date && <span className={overdue ? 'overdue' : ''}>{fmtDate(task.date, today)}</span>}
@@ -110,7 +111,7 @@ export function TaskItem({
         {!task.done && (
           <button
             className="icon-btn ghost"
-            title="이 할 일에 집중하기"
+            title={tr('이 할 일에 집중하기', 'Focus on this task')}
             onClick={() => {
               startFocus(data.settings.focusMinutes, task);
               onFocusNav?.();
@@ -119,10 +120,10 @@ export function TaskItem({
             <Icon name="timer" size={16} />
           </button>
         )}
-        <button className={'icon-btn ghost' + (task.pinned ? ' on' : '')} title={task.pinned ? '고정 해제' : '위에 고정'} onClick={() => updateTask(task.id, { pinned: !task.pinned })}>
+        <button className={'icon-btn ghost' + (task.pinned ? ' on' : '')} title={task.pinned ? tr('고정 해제', 'Unpin') : tr('위에 고정', 'Pin to top')} onClick={() => updateTask(task.id, { pinned: !task.pinned })}>
           <Icon name="pin" size={16} />
         </button>
-        <button className={'icon-btn ghost flag' + (task.flagged ? ' on' : '')} title={task.flagged ? '깃발 해제' : '깃발'} onClick={() => updateTask(task.id, { flagged: !task.flagged })}>
+        <button className={'icon-btn ghost flag' + (task.flagged ? ' on' : '')} title={task.flagged ? tr('깃발 해제', 'Remove flag') : tr('깃발', 'Flag')} onClick={() => updateTask(task.id, { flagged: !task.flagged })}>
           <Icon name="flag" size={16} />
         </button>
       </div>
