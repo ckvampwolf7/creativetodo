@@ -9,15 +9,17 @@ import { useNow } from './hooks';
 
 function notify(title: string, body: string, tag: string, sticky: boolean, onClick?: () => void) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opts = { body, tag, requireInteraction: sticky, icon: './icon-192.png' };
   try {
-    const n = new Notification(title, { body, tag, requireInteraction: sticky, icon: './icon.svg' });
+    const n = new Notification(title, opts);
     n.onclick = () => {
       window.focus();
       onClick?.();
       n.close();
     };
   } catch {
-    /* 일부 브라우저는 서비스 워커 없이 알림 생성 불가 */
+    // 휴대폰 Chrome 등은 서비스 워커로만 알림을 띄울 수 있다
+    navigator.serviceWorker?.ready.then((reg) => reg.showNotification(title, opts)).catch(() => {});
   }
 }
 
