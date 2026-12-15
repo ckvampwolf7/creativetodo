@@ -59,7 +59,7 @@ export function InsightsView({ onOpen }: { onOpen: (id: string) => void }) {
               return (
                 <div key={w.d} className={'wp' + (w.d === today ? ' today' : '')}>
                   <div className="mini-ring" style={{ '--p': Math.round(p * 100) } as React.CSSProperties}><span>{w.done}</span></div>
-                  <small>{WD_KO[fromYMD(w.d).getDay()]}</small>
+                  <small className={weekendClass(w.d)}>{WD_KO[fromYMD(w.d).getDay()]}</small>
                 </div>
               );
             })}
@@ -72,7 +72,7 @@ export function InsightsView({ onOpen }: { onOpen: (id: string) => void }) {
               <div key={d.date} className={'bar-col' + (d.date === today ? ' today' : '')} title={`${fmtDate(d.date)} · ${d.count}개`}>
                 <span className="bar-n">{d.count || ''}</span>
                 <div className="bar" style={{ height: `${(d.count / max14) * 100}%` }} />
-                <small>{fromYMD(d.date).getDate()}</small>
+                <small className={weekendClass(d.date)}>{fromYMD(d.date).getDate()}</small>
               </div>
             ))}
           </div>
@@ -170,4 +170,10 @@ export function InsightsView({ onOpen }: { onOpen: (id: string) => void }) {
       </div>
     </div>
   );
+}
+
+/** 토요일은 파랑(sat), 일요일은 빨강(sun): 캘린더와 같은 색 */
+function weekendClass(d: string): string {
+  const g = fromYMD(d).getDay();
+  return g === 0 ? 'sun' : g === 6 ? 'sat' : '';
 }
