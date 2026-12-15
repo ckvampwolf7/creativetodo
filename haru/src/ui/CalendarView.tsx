@@ -219,7 +219,7 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
 
       <section className="day-panel">
         <h2>
-          {fmtDate(sel, today)} <small>{dayItems.filter((i) => !i.task.done).length}개 남음</small>
+          <span className={selD.getDay() === 0 ? 'sun' : selD.getDay() === 6 ? 'sat' : ''}>{fmtDate(sel, today)}</span> <small>{dayItems.filter((i) => !i.task.done).length}개 남음</small>
         </h2>
         <QuickAdd defaultDate={sel} inputRef={addRef} placeholder={`${fmtDate(sel, today)}에 할 일 추가 (Enter)`} />
         <div className="task-list">
