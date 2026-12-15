@@ -145,12 +145,12 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
             return (
               <div
                 key={d}
-                className={'mcell' + (other ? ' other' : '') + (d === today ? ' today' : '') + (d === sel ? ' sel' : '') + (dropDay === d ? ' drop' : '') + (dd.getDay() === 0 ? ' sun' : '')}
+                className={'mcell' + (other ? ' other' : '') + (d === today ? ' today' : '') + (d === sel ? ' sel' : '') + (dropDay === d ? ' drop' : '')}
                 onClick={() => setSel(d)}
                 onDoubleClick={() => (setSel(d), setTimeout(() => addRef.current?.focus()))}
                 {...dropProps(d)}
               >
-                <span className="dnum">{dd.getDate()}</span>
+                <span className={'dnum' + (dd.getDay() === 0 ? ' sun' : dd.getDay() === 6 ? ' sat' : '')}>{dd.getDate()}</span>
                 <div className="mchips">
                   {its.slice(0, 3).map((it) => (
                     <Chip key={it.task.id + it.date} it={it} onOpen={onOpen} />

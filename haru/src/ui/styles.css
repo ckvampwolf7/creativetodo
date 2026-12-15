@@ -280,8 +280,9 @@ h4 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); }
 /* ───────── 캘린더 ───────── */
 .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; }
 .mh { text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); padding: 10px 0 6px; }
-.mh.sun, .mcell.sun .dnum { color: var(--warn); }
-.mh.sat { color: #3d8df5; }
+/* 일요일은 빨강, 토요일은 파랑: 요일 머리글과 날짜 숫자만 (칸 안의 할 일 글자색은 그대로) */
+.mh.sun, .dnum.sun { color: var(--warn); }
+.mh.sat, .dnum.sat { color: #3d8df5; }
 .mcell { min-height: 96px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); padding: 4px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; transition: background 0.1s; min-width: 0; }
 .mcell:nth-child(7n + 8) { border-left: 0; }
 .mcell:hover { background: var(--hover); }
