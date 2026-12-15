@@ -319,6 +319,8 @@ h4 { font-size: 13px; margin: 16px 0 6px; color: var(--muted); }
 .dcol.sel { background: var(--soft); }
 .dcol-head { padding: 12px 14px 8px; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); }
 .dcol-head span { font-size: 12px; color: var(--muted); }
+.dcol-head.wk-sat b, .dcol-head.wk-sat span { color: #3d8df5; }
+.dcol-head.wk-sun b, .dcol-head.wk-sun span { color: var(--warn); }
 .dcol-body { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .dcol-sep { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 6px; }
 .day-panel { display: flex; flex-direction: column; gap: 10px; }

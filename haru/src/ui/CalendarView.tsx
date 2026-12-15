@@ -201,7 +201,7 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
             const dd = fromYMD(d);
             return (
               <div key={d} className={'dcol' + (d === today ? ' today' : '') + (d === sel ? ' sel' : '') + (dropDay === d ? ' drop' : '')} onClick={() => setSel(d)} {...dropProps(d)}>
-                <div className="dcol-head">
+                <div className={'dcol-head' + (dd.getDay() === 0 ? ' wk-sun' : dd.getDay() === 6 ? ' wk-sat' : '')}>
                   <b>{fmtDate(d, today)}</b>
                   <span>{dd.getMonth() + 1}/{dd.getDate()} {WD_KO[dd.getDay()]}</span>
                 </div>
