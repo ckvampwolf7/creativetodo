@@ -174,7 +174,7 @@ export function CalendarView({ onOpen, onNav }: { onOpen: (id: string) => void; 
               <div key={d} className={'wrow' + (d === today ? ' today' : '') + (d === sel ? ' sel' : '') + (dropDay === d ? ' drop' : '')} onClick={() => setSel(d)} {...dropProps(d)}>
                 <div className="wday">
                   <b className={dd.getDay() === 0 ? 'sun' : dd.getDay() === 6 ? 'sat' : ''}>{WD_KO[dd.getDay()]}</b>
-                  <span>{dd.getDate()}</span>
+                  <span className={dd.getDay() === 0 ? 'sun' : dd.getDay() === 6 ? 'sat' : ''}>{dd.getDate()}</span>
                   <div className="density" title={`${its.length}개`}>
                     {Array.from({ length: Math.min(its.length, 8) }, (_, k) => (
                       <i key={k} className={k < its.length - open ? 'done' : ''} />
